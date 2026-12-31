@@ -1,0 +1,25 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model StoredFile {
+  /// Public, unguessable ID used in viewer links.
+  id              String    @id
+  originalName    String
+  mimeType        String
+  sizeBytes       Int
+  /// Internal location of the bytes. Never sent to clients.
+  storageKey      String    @unique
+  /// SHA-256 of the delete token. The token itself is never stored.
+  deleteTokenHash String
+  createdAt       DateTime  @default(now())
+  expiresAt       DateTime
+  deletedAt       DateTime?
+
+  @@index([expiresAt])
+}

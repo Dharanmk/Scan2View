@@ -1,0 +1,40 @@
+import { createFile } from "@/lib/files/service";
+import { apiError } from "@/lib/http/api-error";
+import { BodyTooLargeError, InvalidFormDataError, readFormData } from "@/lib/http/form-data";
+import { checkFileContent } from "@/lib/validation/file-content";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, precheckFile } from "@/lib/validation/upload-policy";
+import { sanitizeFileName, uploadRequestSchema } from "@/lib/validation/upload-request";
+
+/** Room for multipart boundaries and the other fields around the file. */
+const FORM_OVERHEAD_BYTES = 64 * 1024;
+
+export async function POST(request: Request): Promise<Response> {
+  try {
+    const formData = await readFormData(request, MAX_UPLOAD_BYTES + FORM_OVERHEAD_BYTES);
+    const parsed = uploadRequestSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) {
+      return apiError(400, parsed.error.issues[0]?.message ?? "The request is not valid.");
+    }
+
+    const { file, retentionDays } = parsed.data;
+    const name = sanitizeFileName(file.name);
+    const problem = precheckFile({ name, size: file.size });
+    if (problem) return apiError(file.size > MAX_UPLOAD_BYTES ? 413 : 415, problem);
+
+    const content = new Uint8Array(await file.arrayBuffer());
+    const check = checkFileContent(name, content);
+    if (!check.ok) return apiError(415, check.message);
+
+    const result = await createFile({ name, mimeType: check.mimeType, content, retentionDays });
+    return Response.json(result, { status: 201, headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) {
+      return apiError(413, `This file is larger than ${MAX_UPLOAD_MB} MB. Choose a smaller file.`);
+    }
+    if (error instanceof InvalidFormDataError) {
+      return apiError(400, "The upload was incomplete or not valid. Try again.");
+    }
+    console.error("Upload failed", error);
+    return apiError(500, "The file could not be saved. Try again in a few minutes.");
+  }
+}
