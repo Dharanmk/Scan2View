@@ -5,10 +5,11 @@ import { loadEnvFiles } from "@/lib/load-env-files";
 async function main() {
   loadEnvFiles();
   try {
-    const { drafts, files } = await runCleanup();
+    const { drafts, files, unusedCopies } = await runCleanup();
     console.log(`Drafts: ${drafts.deleted} deleted, ${drafts.failed} failed`);
     console.log(`Files:  ${files.deleted} deleted, ${files.failed} failed`);
-    if (drafts.failed + files.failed > 0) process.exitCode = 1;
+    console.log(`Unused copies: ${unusedCopies.deleted} deleted, ${unusedCopies.failed} failed`);
+    if (drafts.failed + files.failed + unusedCopies.failed > 0) process.exitCode = 1;
   } finally {
     await getDb().$disconnect();
   }

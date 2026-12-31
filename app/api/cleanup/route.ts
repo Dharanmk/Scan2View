@@ -17,7 +17,7 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const result = await runCleanup();
-    const hasFailures = result.drafts.failed + result.files.failed > 0;
+    const hasFailures = Object.values(result).some(({ failed }) => failed > 0);
     return Response.json(result, {
       status: hasFailures ? 500 : 200,
       headers: { "Cache-Control": "no-store" },

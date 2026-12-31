@@ -16,7 +16,6 @@ afterEach(() => void vi.useRealTimers());
 function upload(headers: Record<string, string>): Promise<Response> {
   const body = new FormData();
   body.set("file", new File(["%PDF-1.7"], "plan.pdf"));
-  body.set("retentionDays", "7");
   return POST(new Request("http://localhost/api/files", { method: "POST", body, headers }));
 }
 

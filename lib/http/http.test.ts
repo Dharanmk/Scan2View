@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { attachmentDisposition } from "@/lib/http/content-disposition";
+import { readJson } from "@/lib/http/json-body";
 import { BodyTooLargeError, InvalidFormDataError, readFormData } from "@/lib/http/form-data";
-import { sanitizeFileName, uploadRequestSchema } from "@/lib/validation/upload-request";
+import {
+  processRequestSchema,
+  publishRequestSchema,
+  sanitizeFileName,
+  uploadRequestSchema,
+} from "@/lib/validation/upload-request";
 
 function formRequest(size: number): Request {
   const body = new FormData();
@@ -55,17 +61,46 @@ describe("upload request", () => {
     expect(sanitizeFileName(input)).toBe(expected);
   });
 
-  const file = new File(["x"], "a.pdf");
-
-  it.each(["1", "7", "30"])("accepts a retention of %s", (retentionDays) => {
-    expect(uploadRequestSchema.parse({ file, retentionDays }).retentionDays).toBe(Number(retentionDays));
-  });
-
-  it.each(["", "2", "7.0", "365", undefined])("rejects a retention of %j", (retentionDays) => {
-    expect(uploadRequestSchema.safeParse({ file, retentionDays }).success).toBe(false);
-  });
-
   it("rejects a text field in place of the file", () => {
-    expect(uploadRequestSchema.safeParse({ file: "a.pdf", retentionDays: "7" }).success).toBe(false);
+    expect(uploadRequestSchema.safeParse({ file: "a.pdf" }).success).toBe(false);
+  });
+
+  it.each([1, 7, 30])("accepts a retention of %s", (retentionDays) => {
+    expect(publishRequestSchema.safeParse({ retentionDays, version: "original" }).success).toBe(true);
+  });
+
+  it.each(["7", 0, 2, 365, undefined])("rejects a retention of %j", (retentionDays) => {
+    expect(publishRequestSchema.safeParse({ retentionDays, version: "original" }).success).toBe(false);
+  });
+
+  it("requires an explicit version to publish", () => {
+    expect(publishRequestSchema.safeParse({ retentionDays: 7 }).success).toBe(false);
+  });
+
+  const options = { quality: 90, resize: { width: 10, height: 10 }, removeMetadata: true };
+
+  it.each([
+    {},
+    { quality: 0 },
+    { quality: 101 },
+    { quality: 50.5 },
+    { resize: { width: 0, height: 10 } },
+    { resize: { width: 10 } },
+    { resize: { width: Number.MAX_VALUE, height: 10 } },
+    { removeMetadata: "yes" },
+  ])("validates image options with %j", (change) => {
+    const isUnchanged = Object.keys(change).length === 0;
+    expect(processRequestSchema.safeParse({ ...options, ...change }).success).toBe(isUnchanged);
+  });
+});
+
+describe("readJson", () => {
+  const post = (body?: string) => new Request("http://localhost", { method: "POST", body });
+
+  it("parses small JSON and ignores missing, broken, or oversized bodies", async () => {
+    expect(await readJson(post('{"a":1}'))).toEqual({ a: 1 });
+    expect(await readJson(post())).toBeUndefined();
+    expect(await readJson(post("{"))).toBeUndefined();
+    expect(await readJson(post(JSON.stringify("x".repeat(20_000))))).toBeUndefined();
   });
 });

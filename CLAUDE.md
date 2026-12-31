@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Scan2View is a public website: upload a file, get a QR code, and anyone who scans it can preview the file in 2D or 3D until it expires (1, 7, or 30 days). It is being built in stages; upload, QR code, basic viewers, download, and delete work end to end. Uploads are rate limited, and drafts exist in the data model but no public route creates them yet. Not built yet: image processing and the confirmation step, site-wide security headers and CSP nonces, the S3 storage driver, PostgreSQL, legal pages, and the full viewer controls. It targets a long-running Node server, not serverless functions, because uploads go up to 25 MB.
+Scan2View is a public website: upload a file, get a QR code, and anyone who scans it can preview the file in 2D or 3D until it expires (1, 7, or 30 days). It is being built in stages; upload, QR code, basic viewers, download, and delete work end to end. Uploads are rate limited, start as private drafts, and are published after a review step, where images can be resized and compressed. Not built yet: PDF compression, site-wide security headers and CSP nonces, the S3 storage driver, PostgreSQL, legal pages, and the full viewer controls. It targets a long-running Node server, not serverless functions, because uploads go up to 25 MB.
 
 ## Commands
 
@@ -26,6 +26,10 @@ npm run cleanup     # deletes expired files and drafts; safe to repeat
 - Next.js 16 differs from older versions (for example `proxy.ts` replaces `middleware.ts`, and error boundaries receive `retry`). Read the matching guide in `node_modules/next/dist/docs/` before using a Next.js API.
 - `lib/env.ts` is the only place that reads configuration from `process.env`. `instrumentation-node.ts` calls it at startup and exits on bad configuration. It is not evaluated during `next build`.
 - Upload flow: `app/api/files/route.ts` caps the body while reading it, validates fields with zod, then checks content in `lib/validation/file-content.ts`. `lib/files/service.ts` owns everything that touches both storage and the database; routes and pages go through it.
+- Every upload is a draft first (`lib/files/drafts.ts`): `POST /api/files` creates it, `/process` (images) stores a second copy, `/publish` makes one version public and deletes the other. `/publish` requires an explicit `version`, so an original with location data is never published as a silent fallback; keep it that way.
+- `secondaryStorageKey` tracks that second copy until its bytes are gone. Any code that stores or drops bytes must keep it accurate, or files are left behind that nothing cleans up.
+- Default quality is 100 for PNG (lossless; anything lower means at most 256 colors and visible banding) and 90 for JPG and WEBP. This was a deliberate product decision.
+- Image processing (`lib/processing/image.ts`) uses sharp. Its `timeout()` does not reliably interrupt encoding, so `IMAGE_LIMITS` is what bounds processing time. Measure again before raising those limits or changing encoder effort.
 - `lib/validation/file-formats.ts` is the single list of accepted formats (extensions, MIME type, preview kind). A new format also needs a check in `file-content.ts`.
 - File `status` is `draft`, `active`, or `deleted`. Pages must read through `findAvailableFile`, which never returns drafts; the download route uses `findReadableFile`, which returns a draft only with its token (`x-draft-token` header). Unknown, expired, deleted, and locked files must all look the same to clients. Never return `storageKey` or `deleteTokenHash` to clients.
 - `GET /api/files/[id]` always sends an attachment with a sandbox CSP. Viewers load that same URL through `<img>` or fetch, so uploaded SVG scripts never run.

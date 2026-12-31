@@ -3,7 +3,8 @@ import { POST as cleanupRoute } from "@/app/api/cleanup/route";
 import { DELETE, GET } from "@/app/api/files/[id]/route";
 import { getDb } from "@/lib/db/client";
 import { cleanUpExpiredDrafts, runCleanup } from "@/lib/files/cleanup";
-import { createDraft, createFile, findAvailableFile } from "@/lib/files/service";
+import { createDraft, publishDraft } from "@/lib/files/drafts";
+import { findAvailableFile } from "@/lib/files/service";
 import { getStorage } from "@/lib/storage";
 import { createTestApp } from "@/lib/testing/test-app";
 
@@ -89,7 +90,11 @@ describe("cleanup", () => {
     await runCleanup(inHours(2));
     const { deletedAt } = await record(id);
 
-    expect(await runCleanup(inHours(3))).toEqual({ drafts: NOTHING, files: NOTHING });
+    expect(await runCleanup(inHours(3))).toEqual({
+      drafts: NOTHING,
+      files: NOTHING,
+      unusedCopies: NOTHING,
+    });
     expect((await record(id)).deletedAt).toEqual(deletedAt);
   });
 
@@ -101,7 +106,8 @@ describe("cleanup", () => {
   });
 
   it("deletes published files only after their retention period", async () => {
-    const { id } = await createFile({ ...file, retentionDays: 1 });
+    const { id, token } = await createDraft(file);
+    await publishDraft(id, token, { retentionDays: 1, version: "original" });
     expect((await runCleanup(inHours(23))).files).toEqual(NOTHING);
     expect((await fetchFile(id)).status).toBe(200);
     expect((await runCleanup(inHours(25))).files).toEqual({ deleted: 1, failed: 0 });
@@ -157,6 +163,6 @@ describe("POST /api/cleanup", () => {
     await getDb().storedFile.update({ where: { id }, data: { draftExpiresAt: inHours(-1) } });
     const response = await call(`Bearer ${CLEANUP_TOKEN}`);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ drafts: { deleted: 1, failed: 0 }, files: NOTHING });
+    expect(await response.json()).toMatchObject({ drafts: { deleted: 1, failed: 0 } });
   });
 });

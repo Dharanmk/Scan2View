@@ -6,11 +6,11 @@ import { buttonClass } from "@/components/button";
 import { LocalTime } from "@/components/local-time";
 import { CopyButton } from "@/components/upload/copy-button";
 import { DeleteControl } from "@/components/upload/delete-control";
-import type { UploadResult as Result } from "@/lib/files/types";
+import type { PublishedFile } from "@/lib/files/types";
 import { createQrCode, type QrCode } from "@/lib/qr/qr";
 
 interface UploadResultProps {
-  result: Result;
+  result: PublishedFile & { token: string };
   onReset: () => void;
 }
 
@@ -95,7 +95,7 @@ export function UploadResult({ result, onReset }: UploadResultProps) {
           <div className="mt-6 border-t border-border pt-6">
             <DeleteControl
               id={result.id}
-              token={result.deleteToken}
+              token={result.token}
               onDeleted={() => setIsDeleted(true)}
             />
             <p className="mt-3 text-[15px] text-muted">

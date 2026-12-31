@@ -1,102 +1,8 @@
 import { getDb } from "@/lib/db/client";
-import { getEnv } from "@/lib/env";
-import {
-  calculateDraftExpiresAt,
-  calculateExpiresAt,
-  isAvailable,
-  isOpenDraft,
-} from "@/lib/expiry/expiry";
-import type { UploadResult } from "@/lib/files/types";
+import { isAvailable, isOpenDraft } from "@/lib/expiry/expiry";
 import type { StoredFile } from "@/lib/generated/prisma/client";
-import {
-  generateDeleteToken,
-  generateId,
-  hashToken,
-  isValidId,
-  tokenMatchesHash,
-} from "@/lib/security/tokens";
+import { isValidId, tokenMatchesHash } from "@/lib/security/tokens";
 import { getStorage } from "@/lib/storage";
-import type { RetentionDays } from "@/lib/validation/upload-policy";
-
-interface NewFile {
-  name: string;
-  mimeType: string;
-  content: Uint8Array;
-}
-
-type Lifecycle = Pick<StoredFile, "status" | "expiresAt" | "draftExpiresAt">;
-
-/** Saves the bytes and the record together, or neither. */
-async function store(file: NewFile, createdAt: Date, lifecycle: Lifecycle) {
-  const id = generateId();
-  const storageKey = generateId();
-  const deleteToken = generateDeleteToken();
-  const storage = getStorage();
-
-  await storage.put(storageKey, file.content);
-  try {
-    await getDb().storedFile.create({
-      data: {
-        id,
-        originalName: file.name,
-        mimeType: file.mimeType,
-        sizeBytes: file.content.byteLength,
-        storageKey,
-        deleteTokenHash: hashToken(deleteToken),
-        createdAt,
-        ...lifecycle,
-      },
-    });
-  } catch (error) {
-    // Without a record nothing would ever clean these bytes up.
-    await storage.delete(storageKey);
-    throw error;
-  }
-
-  return { id, deleteToken };
-}
-
-/**
- * Publishes immediately. Once the confirmation step exists, uploads will go
- * through createDraft instead, and confirming will publish them.
- */
-export async function createFile(
-  file: NewFile & { retentionDays: RetentionDays },
-): Promise<UploadResult> {
-  const createdAt = new Date();
-  const expiresAt = calculateExpiresAt(file.retentionDays, createdAt);
-  const { id, deleteToken } = await store(file, createdAt, {
-    status: "active",
-    expiresAt,
-    draftExpiresAt: null,
-  });
-  return {
-    id,
-    fileName: file.name,
-    viewerUrl: `${getEnv().APP_URL}/f/${id}`,
-    expiresAt: expiresAt.toISOString(),
-    deleteToken,
-  };
-}
-
-export interface DraftResult {
-  id: string;
-  /** Opens and deletes the draft. Only ever returned here. */
-  token: string;
-  draftExpiresAt: Date;
-}
-
-/** Stores a file that nobody can open without the returned token. */
-export async function createDraft(file: NewFile): Promise<DraftResult> {
-  const createdAt = new Date();
-  const draftExpiresAt = calculateDraftExpiresAt(createdAt);
-  const { id, deleteToken } = await store(file, createdAt, {
-    status: "draft",
-    expiresAt: draftExpiresAt,
-    draftExpiresAt,
-  });
-  return { id, token: deleteToken, draftExpiresAt };
-}
 
 /** For public pages. Returns null for unknown, expired, deleted, and draft files alike. */
 export async function findAvailableFile(id: string): Promise<StoredFile | null> {
@@ -132,18 +38,45 @@ export async function deleteFile(id: string, token: string): Promise<DeleteOutco
   if (!tokenMatchesHash(token, file.deleteTokenHash)) return "forbidden";
   if (file.status === "deleted") return "deleted";
 
-  await removeFile(file);
+  await removeFile(id);
   return "deleted";
 }
 
 /**
- * Deletes the bytes first: if that fails, the record is unchanged and a later
- * attempt can finish the job. Safe to call twice, or from two places at once.
+ * Deletes every stored copy, then marks the record. If deleting the bytes
+ * fails, the record is unchanged and a later attempt can finish the job. Safe
+ * to call twice, or from two places at once.
  */
-export async function removeFile(file: Pick<StoredFile, "id" | "storageKey">): Promise<void> {
-  await getStorage().delete(file.storageKey);
+export async function removeFile(id: string): Promise<void> {
+  for (;;) {
+    const file = await getDb().storedFile.findUnique({ where: { id } });
+    if (!file || file.status === "deleted") return;
+
+    const { storageKey, secondaryStorageKey } = file;
+    await getStorage().delete(storageKey);
+    if (secondaryStorageKey) await getStorage().delete(secondaryStorageKey);
+    const { count } = await getDb().storedFile.updateMany({
+      where: { id, storageKey, secondaryStorageKey, status: { not: "deleted" } },
+      data: {
+        status: "deleted",
+        deletedAt: new Date(),
+        secondaryStorageKey: null,
+        secondarySizeBytes: null,
+      },
+    });
+    if (count === 1) return;
+    // Processing stored another copy in the meantime, so look again.
+  }
+}
+
+/** Deletes the copy that was not published. Does nothing when there is none. */
+export async function removeSecondaryCopy(id: string): Promise<void> {
+  const file = await getDb().storedFile.findUnique({ where: { id } });
+  if (file?.status !== "active" || !file.secondaryStorageKey) return;
+  const { secondaryStorageKey } = file;
+  await getStorage().delete(secondaryStorageKey);
   await getDb().storedFile.updateMany({
-    where: { id: file.id, status: { not: "deleted" } },
-    data: { status: "deleted", deletedAt: new Date() },
+    where: { id, secondaryStorageKey },
+    data: { secondaryStorageKey: null, secondarySizeBytes: null },
   });
 }

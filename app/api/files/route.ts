@@ -1,4 +1,4 @@
-import { createFile } from "@/lib/files/service";
+import { createDraft } from "@/lib/files/drafts";
 import { apiError } from "@/lib/http/api-error";
 import { BodyTooLargeError, InvalidFormDataError, readFormData } from "@/lib/http/form-data";
 import { enforceUploadLimit } from "@/lib/rate-limit/upload-limit";
@@ -9,6 +9,7 @@ import { sanitizeFileName, uploadRequestSchema } from "@/lib/validation/upload-r
 /** Room for multipart boundaries and the other fields around the file. */
 const FORM_OVERHEAD_BYTES = 64 * 1024;
 
+/** Stores the upload as a draft. It becomes public through /api/files/[id]/publish. */
 export async function POST(request: Request): Promise<Response> {
   try {
     // Before the body is read, so refused uploads cost almost nothing.
@@ -21,7 +22,7 @@ export async function POST(request: Request): Promise<Response> {
       return apiError(400, parsed.error.issues[0]?.message ?? "The request is not valid.");
     }
 
-    const { file, retentionDays } = parsed.data;
+    const { file } = parsed.data;
     const name = sanitizeFileName(file.name);
     const problem = precheckFile({ name, size: file.size });
     if (problem) return apiError(file.size > MAX_UPLOAD_BYTES ? 413 : 415, problem);
@@ -30,8 +31,8 @@ export async function POST(request: Request): Promise<Response> {
     const check = checkFileContent(name, content);
     if (!check.ok) return apiError(415, check.message);
 
-    const result = await createFile({ name, mimeType: check.mimeType, content, retentionDays });
-    return Response.json(result, { status: 201, headers: { "Cache-Control": "no-store" } });
+    const draft = await createDraft({ name, mimeType: check.mimeType, content });
+    return Response.json(draft, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof BodyTooLargeError) {
       return apiError(413, `This file is larger than ${MAX_UPLOAD_MB} MB. Choose a smaller file.`);

@@ -1,150 +1,104 @@
 "use client";
 
-import { FileUp } from "lucide-react";
-import { type ChangeEvent, type DragEvent, type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
 import { buttonClass } from "@/components/button";
-import { uploadFile } from "@/components/upload/api-client";
+import { DraftSummary } from "@/components/upload/draft-summary";
+import { FilePicker } from "@/components/upload/file-picker";
+import { OptionsPanel } from "@/components/upload/options-panel";
+import { RetentionSelector } from "@/components/upload/retention-selector";
 import { UploadResult } from "@/components/upload/upload-result";
-import type { UploadResult as Result } from "@/lib/files/types";
-import { formatBytes } from "@/lib/format-bytes";
-import {
-  DEFAULT_RETENTION_DAYS,
-  FILE_INPUT_ACCEPT,
-  MAX_UPLOAD_MB,
-  precheckFile,
-  RETENTION_DAYS,
-  type RetentionDays,
-} from "@/lib/validation/upload-policy";
+import { type UploadPhase, useDraftUpload } from "@/components/upload/use-draft-upload";
+
+const ERROR_ID = "upload-error";
+
+const BUSY_LABELS: Record<Exclude<UploadPhase, "idle">, string> = {
+  uploading: "Uploading",
+  processing: "Calculating",
+  publishing: "Creating QR code",
+};
 
 export function UploadForm() {
-  const [file, setFile] = useState<File | null>(null);
-  const [retentionDays, setRetentionDays] = useState<RetentionDays>(DEFAULT_RETENTION_DAYS);
-  const [isDragging, setIsDragging] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  /** Upload percentage, or null when no upload is running. */
-  const [progress, setProgress] = useState<number | null>(null);
-  const [result, setResult] = useState<Result | null>(null);
-  const isUploading = progress !== null;
+  const upload = useDraftUpload();
+  const { file, draft, phase, progress } = upload;
+  const isBusy = phase !== "idle";
 
-  function selectFiles(files: File[]) {
-    const [candidate] = files;
-    if (!candidate || isUploading) return;
-
-    const problem =
-      files.length > 1 ? "Choose one file at a time." : precheckFile(candidate);
-    setFile(problem ? null : candidate);
-    setError(problem);
+  if (upload.published) {
+    return <UploadResult result={upload.published} onReset={upload.startOver} />;
   }
 
-  function handleChange(event: ChangeEvent<HTMLInputElement>) {
-    selectFiles(Array.from(event.target.files ?? []));
-    // Lets the same file be chosen again after an error.
-    event.target.value = "";
-  }
-
-  function handleDragOver(event: DragEvent) {
+  function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setIsDragging(true);
+    void upload.submit();
   }
 
-  function handleDrop(event: DragEvent) {
-    event.preventDefault();
-    setIsDragging(false);
-    selectFiles(Array.from(event.dataTransfer.files));
+  function submitLabel(): string {
+    if (phase !== "idle") return BUSY_LABELS[phase];
+    if (!draft) return "Upload and review";
+    return upload.isReadyToPublish ? "Create QR code" : "Calculate new size";
   }
-
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!file || isUploading) return;
-
-    setError(null);
-    setProgress(0);
-    try {
-      setResult(await uploadFile(file, retentionDays, setProgress));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The upload failed. Try again.");
-    } finally {
-      setProgress(null);
-    }
-  }
-
-  function reset() {
-    setResult(null);
-    setFile(null);
-    setRetentionDays(DEFAULT_RETENTION_DAYS);
-  }
-
-  if (result) return <UploadResult result={result} onReset={reset} />;
 
   return (
     <form
       onSubmit={handleSubmit}
       className="max-w-2xl rounded-card border border-border bg-surface p-4 sm:p-6"
     >
-      <label
-        onDragOver={handleDragOver}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={handleDrop}
-        className={`flex cursor-pointer flex-col items-center rounded-card border border-dashed px-4 py-10 text-center transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${
-          isDragging ? "border-accent bg-background" : "border-muted hover:bg-background"
-        }`}
-      >
-        <input
-          type="file"
-          accept={FILE_INPUT_ACCEPT}
-          onChange={handleChange}
-          disabled={isUploading}
-          aria-describedby="upload-hint upload-error"
-          className="sr-only"
+      {file && draft ? (
+        <DraftSummary
+          file={file}
+          isImage={upload.isImage}
+          review={upload.review}
+          keepsOriginal={upload.keepsOriginal}
         />
-        <FileUp aria-hidden="true" className="size-6 text-muted" />
-        <span className="mt-3 max-w-full font-medium wrap-anywhere">
-          {file ? file.name : "Drop a file here, or click to browse"}
-        </span>
-        {file && (
-          <span className="mt-1 text-[15px] text-muted">
-            {formatBytes(file.size)}. Click or drop to replace.
-          </span>
+      ) : (
+        <FilePicker file={file} disabled={isBusy} errorId={ERROR_ID} onSelect={upload.selectFiles} />
+      )}
+
+      {file && upload.settings && !upload.keepsOriginal && (
+        <OptionsPanel
+          settings={upload.settings}
+          original={upload.dimensions}
+          isPng={file.name.toLowerCase().endsWith(".png")}
+          disabled={isBusy}
+          onChange={upload.setSettings}
+        />
+      )}
+      <RetentionSelector
+        value={upload.retentionDays}
+        disabled={isBusy}
+        onChange={upload.setRetentionDays}
+      />
+
+      <p id={ERROR_ID} role="alert" className="text-[15px] text-error not-empty:mt-6">
+        {upload.error}
+      </p>
+
+      <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <button type="submit" disabled={!upload.canSubmit} className={buttonClass()}>
+          {submitLabel()}
+        </button>
+        {draft && upload.hasProcessingFailed && !upload.keepsOriginal && (
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={upload.keepOriginal}
+            className={buttonClass("secondary")}
+          >
+            Use the original unchanged
+          </button>
         )}
-      </label>
+        {draft && (
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={upload.startOver}
+            className={buttonClass("secondary")}
+          >
+            Choose another file
+          </button>
+        )}
+      </div>
 
-      <p id="upload-hint" className="mt-3 text-[15px] text-muted">
-        PDF, PNG, JPG, WEBP, SVG, STL, OBJ, GLB, GLTF, STEP, 3MF, or DXF. Up to {MAX_UPLOAD_MB} MB.
-      </p>
-      <p id="upload-error" role="alert" className="text-[15px] text-error not-empty:mt-3">
-        {error}
-      </p>
-
-      <fieldset disabled={isUploading} className="mt-6">
-        <legend className="font-medium">Delete the file after</legend>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {RETENTION_DAYS.map((days) => (
-            <label
-              key={days}
-              className="flex h-10 cursor-pointer items-center gap-2 rounded-button border border-border px-4 text-[15px] transition-colors hover:bg-background has-checked:border-accent"
-            >
-              <input
-                type="radio"
-                name="retentionDays"
-                value={days}
-                checked={retentionDays === days}
-                onChange={() => setRetentionDays(days)}
-                className="accent-accent"
-              />
-              {days === 1 ? "1 day" : `${days} days`}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <button
-        type="submit"
-        disabled={!file || isUploading}
-        className={`${buttonClass()} mt-6 w-full sm:w-auto`}
-      >
-        {isUploading ? "Uploading" : "Upload file"}
-      </button>
-      {isUploading && (
+      {phase === "uploading" && (
         <div className="mt-4">
           <progress
             value={progress}
@@ -156,6 +110,11 @@ export function UploadForm() {
             {progress < 100 ? "Uploading your file" : "Checking and saving your file"}
           </p>
         </div>
+      )}
+      {phase === "processing" && (
+        <p role="status" className="mt-4 text-[15px] text-muted">
+          Processing the image. Large images can take several seconds.
+        </p>
       )}
     </form>
   );
