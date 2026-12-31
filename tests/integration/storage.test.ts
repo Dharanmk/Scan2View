@@ -23,7 +23,10 @@ const bucket = readTestBucket(
   { ...readEnvFile(".env.test.local"), ...process.env },
   { ...readEnvFile(".env"), ...readEnvFile(".env.local"), ...process.env },
 );
-if (!bucket) console.warn("Skipped: TEST_S3_* is not set. See .env.example.");
+// Written directly, because Vitest does not show console output of skipped files.
+if (!bucket) {
+  process.stderr.write("Integration tests skipped: TEST_S3_* is not set. See .env.example.\n");
+}
 
 const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
 

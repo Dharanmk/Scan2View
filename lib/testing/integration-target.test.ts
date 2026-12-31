@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readTestBucket } from "@/lib/testing/integration-target";
 
 const complete = {
@@ -20,6 +20,30 @@ it("accepts a separate test bucket", () => {
 
 it.each(["scan2view", "scan2view-test-2", "test", "test-scan2view"])("refuses %s", (bucket) => {
   expect(() => readTestBucket({ ...complete, TEST_S3_BUCKET: bucket }, {})).toThrow("-test");
+});
+
+describe("bucket name rule", () => {
+  const read = (bucket: string) => readTestBucket({ ...complete, TEST_S3_BUCKET: bucket }, {});
+
+  it.each(["scan2view-test", "my-test"])("accepts %j", (bucket) => {
+    expect(read(bucket)?.S3_BUCKET).toBe(bucket);
+  });
+
+  it.each(["scan2view", "scan2view-testing"])("refuses %j, which lacks the ending", (bucket) => {
+    expect(() => read(bucket)).toThrow('must end in "-test"');
+  });
+
+  it("refuses an empty name when the other settings are present", () => {
+    expect(() => read("")).toThrow("TEST_S3_BUCKET is required");
+  });
+
+  // Bucket names are lowercase without spaces. Nothing is corrected or trimmed.
+  it.each(["SCAN2VIEW-TEST", " scan2view-test", "scan2view-test ", "scan2view-test\n"])(
+    "refuses %j as an invalid name",
+    (bucket) => {
+      expect(() => read(bucket)).toThrow("TEST_S3_BUCKET must be a valid bucket name");
+    },
+  );
 });
 
 it("refuses the app's own bucket", () => {
