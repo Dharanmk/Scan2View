@@ -60,6 +60,10 @@ const envSchema = z.object({
     .refine(isEncryptedOrLocal, {
       error: "must include sslmode=require or stricter (optional for localhost only)",
     }),
+  STORAGE_DRIVER: z.preprocess(
+    emptyAsUnset,
+    z.enum(["local", "s3"], { error: 'must be "local" or "s3"' }).default("local"),
+  ),
   STORAGE_LOCAL_DIR: z
     .string()
     .min(1, { error: "must not be empty" })
@@ -86,19 +90,58 @@ const envSchema = z.object({
   ),
 });
 
-export type Env = z.infer<typeof envSchema>;
+const requiredText = z.preprocess(emptyAsUnset, z.string({ error: "is required" }));
 
-/** Validates raw variables. Error messages name the variable, never its value. */
-export function parseEnv(source: Record<string, string | undefined>): Env {
-  const result = envSchema.safeParse(source);
-  if (result.success) return result.data;
+const s3Schema = z.object({
+  S3_BUCKET: requiredText.pipe(
+    z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, { error: "must be a valid bucket name" }),
+  ),
+  S3_REGION: requiredText,
+  /** Unset for AWS, which has its own address for each region. */
+  S3_ENDPOINT: z.preprocess(
+    emptyAsUnset,
+    z
+      .string()
+      .refine(isBareOrigin, {
+        error: "must be an origin such as https://example.com, without the bucket name",
+        abort: true,
+      })
+      .refine(isSecureOrLocal, { error: "must use https (http is allowed for localhost only)" })
+      .optional(),
+  ),
+  S3_ACCESS_KEY_ID: requiredText,
+  S3_SECRET_ACCESS_KEY: requiredText,
+});
 
-  const details = result.error.issues
-    .map((issue) => `  - ${issue.path.join(".")} ${issue.message}`)
+export type S3Settings = z.infer<typeof s3Schema>;
+/** `s3` is set only when that driver is selected. */
+export type Env = z.infer<typeof envSchema> & { s3: S3Settings | null };
+
+type Variables = Record<string, string | undefined>;
+
+/** Error messages name the variable, never its value. */
+function invalidVariables(issues: z.core.$ZodIssue[], prefix = ""): Error {
+  const details = issues
+    .map((issue) => `  - ${prefix}${issue.path.join(".")} ${issue.message}`)
     .join("\n");
-  throw new Error(
+  return new Error(
     `Invalid environment variables:\n${details}\nSee .env.example for the expected values.`,
   );
+}
+
+/** The prefix is only used in error messages. */
+export function parseS3Settings(source: Variables, prefix = ""): S3Settings {
+  const result = s3Schema.safeParse(source);
+  if (!result.success) throw invalidVariables(result.error.issues, prefix);
+  return result.data;
+}
+
+/** Validates raw variables, including those of the selected storage driver. */
+export function parseEnv(source: Variables): Env {
+  const base = envSchema.safeParse(source);
+  const s3 = source.STORAGE_DRIVER === "s3" ? s3Schema.safeParse(source) : null;
+  if (base.success && (!s3 || s3.success)) return { ...base.data, s3: s3?.data ?? null };
+  throw invalidVariables([...(base.error?.issues ?? []), ...(s3?.error?.issues ?? [])]);
 }
 
 let cached: Env | undefined;

@@ -54,6 +54,42 @@ describe("parseEnv", () => {
     expect(attempt).not.toThrow("secret");
   });
 
+  const s3 = {
+    APP_URL: "http://localhost:3000",
+    STORAGE_DRIVER: "s3",
+    S3_BUCKET: "scan2view",
+    S3_REGION: "auto",
+    S3_ENDPOINT: "https://account.r2.cloudflarestorage.com",
+    S3_ACCESS_KEY_ID: "id",
+    S3_SECRET_ACCESS_KEY: "hunter2",
+  };
+
+  it("stores files locally unless S3 is selected", () => {
+    for (const STORAGE_DRIVER of [undefined, "", "local"]) {
+      expect(parseEnv({ ...s3, STORAGE_DRIVER })).toMatchObject({ STORAGE_DRIVER: "local", s3: null });
+    }
+    expect(parseEnv(s3).s3).toMatchObject({ S3_BUCKET: "scan2view", S3_REGION: "auto" });
+    expect(parseEnv({ ...s3, S3_ENDPOINT: "" }).s3?.S3_ENDPOINT).toBeUndefined();
+  });
+
+  it("names every missing S3 setting at once, together with other problems", () => {
+    const attempt = () => parseEnv({ STORAGE_DRIVER: "s3", S3_SECRET_ACCESS_KEY: "" });
+    for (const name of ["APP_URL", "S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"]) {
+      expect(attempt).toThrow(`${name} is required`);
+    }
+  });
+
+  it.each([
+    ["STORAGE_DRIVER", "S3"],
+    ["S3_BUCKET", "Not A Bucket"],
+    ["S3_ENDPOINT", "http://account.r2.cloudflarestorage.com"],
+    ["S3_ENDPOINT", "https://account.r2.cloudflarestorage.com/scan2view"],
+  ])("rejects %s=%s", (name, value) => {
+    const attempt = () => parseEnv({ ...s3, [name]: value });
+    expect(attempt).toThrow(name);
+    expect(attempt).not.toThrow("hunter2");
+  });
+
   it("provides safe defaults for rate limiting and cleanup, also when left blank", () => {
     const defaults = { UPLOAD_RATE_LIMIT_MAX: 20, UPLOAD_RATE_LIMIT_WINDOW_SECONDS: 3600 };
     const blank = {

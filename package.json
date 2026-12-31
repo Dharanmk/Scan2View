@@ -12,6 +12,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.mts",
     "postinstall": "prisma generate && node scripts/copy-pdfjs-assets.mjs",
     "db:start": "prisma dev --detach --name scan2view",
     "db:stop": "prisma dev stop scan2view",
@@ -19,6 +20,7 @@
     "cleanup": "tsx scripts/cleanup.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1200.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "lucide-react": "^1.98.0",
