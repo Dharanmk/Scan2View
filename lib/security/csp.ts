@@ -14,10 +14,11 @@ export function contentSecurityPolicy(nonce: string, isDevelopment: boolean): st
     ],
     // A nonce would disable 'unsafe-inline', which the development overlay needs.
     "style-src": ["'self'", isDevelopment ? "'unsafe-inline'" : `'nonce-${nonce}'`],
-    // data: is the QR code; blob: reads the size of a chosen image.
+    // data: is the QR code; blob: previews a chosen image and reads its size.
     "img-src": ["'self'", "data:", "blob:"],
     "font-src": ["'self'"],
     // glTF models fetch their embedded buffers from data: and textures from blob:.
+    // The preview before an upload reads PDFs and models from blob: too.
     "connect-src": ["'self'", "data:", "blob:", ...(isDevelopment ? ["ws:", "wss:"] : [])],
     // The pdf.js worker. Its WebAssembly decoders need no permission here, because
     // a worker follows the policy of its own script, and /_next/static has none.

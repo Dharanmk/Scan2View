@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { deleteFile, findReadableFile } from "@/lib/files/service";
 import { apiError } from "@/lib/http/api-error";
-import { attachmentDisposition } from "@/lib/http/content-disposition";
+import { fileResponse } from "@/lib/http/file-response";
 import { enforceDownloadLimit } from "@/lib/rate-limit/upload-limit";
 import { getStorage } from "@/lib/storage";
 
@@ -24,22 +24,8 @@ export async function GET(
     const content = file && (await getStorage().get(file.storageKey));
     if (!content) return apiError(404, EXPIRED);
 
-    return new Response(content, {
-      headers: {
-        "Content-Type": file.mimeType,
-        "Content-Length": String(file.sizeBytes),
-        // Always a download when opened directly. The viewer loads the same URL
-        // through <img> and fetch, which ignore this header.
-        "Content-Disposition": attachmentDisposition(file.originalName),
-        // No caching, so a deleted or expired file cannot be served again.
-        "Cache-Control": "private, no-store",
-        "Content-Security-Policy":
-          "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox",
-        "Cross-Origin-Resource-Policy": "same-origin",
-        "X-Content-Type-Options": "nosniff",
-        "X-Robots-Tag": "noindex",
-      },
-    });
+    const { originalName: name, mimeType, sizeBytes } = file;
+    return fileResponse(content, { name, mimeType, sizeBytes });
   } catch (error) {
     console.error("Download failed", error);
     return apiError(500, "The file could not be loaded. Try again in a few minutes.");

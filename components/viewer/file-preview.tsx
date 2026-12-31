@@ -17,16 +17,20 @@ interface FilePreviewProps {
   url: string;
   name: string;
   mimeType: string;
+  /** Replaces the default text, which refers to the download button. */
+  failureMessage?: string;
 }
 
-export function FilePreview({ url, name, mimeType }: FilePreviewProps) {
+export function FilePreview({ url, name, mimeType, failureMessage }: FilePreviewProps) {
   switch (previewKindFromMimeType(mimeType)) {
     case "image":
-      return <ImageViewer url={url} name={name} />;
+      return <ImageViewer url={url} name={name} failureMessage={failureMessage} />;
     case "pdf":
-      return <PdfViewer url={url} name={name} />;
+      return <PdfViewer url={url} name={name} failureMessage={failureMessage} />;
     case "model":
-      return <ModelViewer url={url} name={name} mimeType={mimeType} />;
+      return (
+        <ModelViewer url={url} name={name} mimeType={mimeType} failureMessage={failureMessage} />
+      );
     case "none":
       return <PreviewMessage>There is no preview for this file type.</PreviewMessage>;
   }

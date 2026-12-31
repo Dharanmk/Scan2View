@@ -28,6 +28,7 @@ import {
   type RetentionDays,
 } from "@/lib/validation/upload-policy";
 
+export type DraftUpload = ReturnType<typeof useDraftUpload>;
 export type UploadPhase = "idle" | "uploading" | "processing" | "publishing";
 
 /** A calculated size, together with the options it was calculated for. */

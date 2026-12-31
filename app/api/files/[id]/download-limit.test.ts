@@ -1,5 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { GET as processedRoute } from "@/app/api/files/[id]/process/route";
 import { GET } from "@/app/api/files/[id]/route";
+import { getDb } from "@/lib/db/client";
 import { createDraft, publishDraft } from "@/lib/files/drafts";
 import { enforceDownloadLimit, enforceUploadLimit } from "@/lib/rate-limit/upload-limit";
 import { getStorage } from "@/lib/storage";
@@ -58,6 +60,20 @@ it("counts requests for unknown files, and ignores a forged X-Forwarded-For", as
     statuses.push((await download(UNKNOWN_ID, { "x-forwarded-for": address })).status);
   }
   expect(statuses).toEqual([404, 404, 429]);
+});
+
+it("counts previews of the processed image as downloads, and refuses them before reading", async () => {
+  const visitor = from("203.0.113.4");
+  const context = { params: Promise.resolve({ id: UNKNOWN_ID }) };
+  const preview = () => processedRoute(new Request("http://localhost", { headers: visitor }), context);
+  expect((await preview()).status).toBe(404);
+  expect((await download(UNKNOWN_ID, visitor)).status).toBe(404);
+
+  const lookup = vi.spyOn(getDb().storedFile, "findUnique");
+  const refused = await preview();
+  expect(refused.status).toBe(429);
+  expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+  expect(lookup).not.toHaveBeenCalled();
 });
 
 it("keeps upload and download counts apart, even with very many visitors", async () => {

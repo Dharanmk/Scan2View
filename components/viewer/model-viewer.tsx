@@ -14,9 +14,15 @@ interface ModelViewerProps {
   url: string;
   name: string;
   mimeType: string;
+  failureMessage?: string;
 }
 
-export default function ModelViewer({ url, name, mimeType }: ModelViewerProps) {
+export default function ModelViewer({
+  url,
+  name,
+  mimeType,
+  failureMessage = PREVIEW_FAILED,
+}: ModelViewerProps) {
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [isWireframe, setIsWireframe] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -66,7 +72,7 @@ export default function ModelViewer({ url, name, mimeType }: ModelViewerProps) {
     setIsWireframe(false);
   }
 
-  if (status === "failed") return <PreviewMessage>{PREVIEW_FAILED}</PreviewMessage>;
+  if (status === "failed") return <PreviewMessage>{failureMessage}</PreviewMessage>;
 
   const isLoading = status === "loading";
   return (

@@ -15,7 +15,13 @@ type Zoom = "whole" | "width" | number;
 /** Matches the max-h-[75vh] class below. */
 const MAX_VIEWPORT_HEIGHT = 0.75;
 
-export function ImageViewer({ url, name }: { url: string; name: string }) {
+interface ImageViewerProps {
+  url: string;
+  name: string;
+  failureMessage?: string;
+}
+
+export function ImageViewer({ url, name, failureMessage = PREVIEW_FAILED }: ImageViewerProps) {
   const [hasFailed, setHasFailed] = useState(false);
   const [size, setSize] = useState<Dimensions | null>(null);
   const [zoom, setZoom] = useState<Zoom>("whole");
@@ -41,7 +47,7 @@ export function ImageViewer({ url, name }: { url: string; name: string }) {
     else image.src = url;
   }, [url]);
 
-  if (hasFailed) return <PreviewMessage>{PREVIEW_FAILED}</PreviewMessage>;
+  if (hasFailed) return <PreviewMessage>{failureMessage}</PreviewMessage>;
 
   function currentScale(): number | null {
     if (!size || availableWidth === 0) return null;

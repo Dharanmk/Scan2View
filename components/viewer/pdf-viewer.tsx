@@ -36,8 +36,14 @@ const PDFJS_ASSETS = {
 /** PDF sizes are in points, 72 per inch. CSS has 96 pixels per inch. */
 const PIXELS_PER_POINT = 96 / 72;
 
+interface PdfViewerProps {
+  url: string;
+  name: string;
+  failureMessage?: string;
+}
+
 /** Shows one page at a time, which keeps memory use low for long documents. */
-export default function PdfViewer({ url, name }: { url: string; name: string }) {
+export default function PdfViewer({ url, name, failureMessage = PREVIEW_FAILED }: PdfViewerProps) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [page, setPage] = useState<PDFPageProxy | null>(null);
@@ -121,7 +127,7 @@ export default function PdfViewer({ url, name }: { url: string; name: string }) 
     containerRef.current?.scrollTo(0, 0);
   }
 
-  if (hasFailed) return <PreviewMessage>{PREVIEW_FAILED}</PreviewMessage>;
+  if (hasFailed) return <PreviewMessage>{failureMessage}</PreviewMessage>;
 
   return (
     <div>

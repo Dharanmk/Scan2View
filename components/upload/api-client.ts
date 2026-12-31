@@ -69,6 +69,15 @@ export function processDraft(draft: Draft, options: ImageOptions): Promise<Proce
   return postToDraft(draft, "process", options);
 }
 
+/** The token travels in a header, so an image element cannot load this by itself. */
+export async function fetchProcessedImage(draft: Draft, signal: AbortSignal): Promise<Blob> {
+  const response = await send(`/api/files/${draft.id}/process`, {
+    headers: { "x-draft-token": draft.token },
+    signal,
+  });
+  return response.blob();
+}
+
 export function publishDraft(
   draft: Draft,
   request: { retentionDays: RetentionDays; version: DraftVersion },

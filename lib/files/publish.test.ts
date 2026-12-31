@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
-import { POST as processRoute } from "@/app/api/files/[id]/process/route";
+import { GET as processedRoute, POST as processRoute } from "@/app/api/files/[id]/process/route";
 import { POST as publishRoute } from "@/app/api/files/[id]/publish/route";
 import { GET } from "@/app/api/files/[id]/route";
 import { getDb } from "@/lib/db/client";
@@ -37,6 +37,13 @@ const process = (id: string, token: string, options: object = OPTIONS) =>
   call(processRoute, id, token, options);
 const publish = (id: string, token: string, version = "processed", retentionDays = 7) =>
   call(publishRoute, id, token, { version, retentionDays });
+const readProcessed = async (id: string, token?: string) => {
+  const headers: Record<string, string> = token === undefined ? {} : { "x-draft-token": token };
+  const context = { params: Promise.resolve({ id }) };
+  const response = await processedRoute(new Request("http://localhost", { headers }), context);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  return { status: response.status, headers: [...response.headers], bytes };
+};
 const download = async (id: string) => {
   const context = { params: Promise.resolve({ id }) };
   const response = await GET(new Request("http://localhost"), context);
@@ -97,6 +104,60 @@ it("keeps one processed copy when options change", async () => {
   expect(app.storedKeys()).toHaveLength(2);
   await publish(id, token);
   expect((await sharp((await download(id)).bytes).metadata()).width).toBe(20);
+});
+
+it("previews the processed copy repeatedly without writing anything", async () => {
+  const { id, token } = await newDraft();
+  await process(id, token);
+  const recordBefore = await record(id);
+  const keysBefore = app.storedKeys();
+  const put = vi.spyOn(getStorage(), "put");
+  const remove = vi.spyOn(getStorage(), "delete");
+
+  const first = await readProcessed(id, token);
+  expect(first.status).toBe(200);
+  expect((await sharp(first.bytes).metadata()).width).toBe(50);
+  expect(first.bytes.includes("SecretCamera")).toBe(false);
+  expect(await readProcessed(id, token)).toEqual(first);
+
+  expect(put).not.toHaveBeenCalled();
+  expect(remove).not.toHaveBeenCalled();
+  vi.restoreAllMocks();
+  expect(await record(id)).toEqual(recordBefore);
+  expect(app.storedKeys()).toEqual(keysBefore);
+
+  // What was previewed is exactly what visitors get, with the same headers.
+  await publish(id, token);
+  const { response, bytes } = await download(id);
+  expect(bytes.equals(first.bytes)).toBe(true);
+  expect([...response.headers]).toEqual(first.headers);
+});
+
+it("previews the new result after the options change", async () => {
+  const { id, token } = await newDraft();
+  await process(id, token);
+  await process(id, token, { ...OPTIONS, resize: { width: 20, height: 20 } });
+  expect((await sharp((await readProcessed(id, token)).bytes).metadata()).width).toBe(20);
+});
+
+it("answers every unavailable preview with the same 404", async () => {
+  const unknown = await readProcessed("A".repeat(22), "wrong");
+  expect(unknown.status).toBe(404);
+
+  const unprocessed = await newDraft();
+  const [open, expired, deleted, published] = await Promise.all([1, 2, 3, 4].map(newDraft));
+  for (const { id, token } of [open, expired, deleted, published]) await process(id, token);
+  await getDb().storedFile.update({ where: { id: expired.id }, data: { draftExpiresAt: new Date(0) } });
+  await deleteFile(deleted.id, deleted.token);
+  await publish(published.id, published.token);
+
+  for (const { id, token } of [unprocessed, expired, deleted, published]) {
+    expect(await readProcessed(id, token)).toEqual(unknown);
+  }
+  for (const token of [undefined, "", "wrong", published.token]) {
+    expect(await readProcessed(open.id, token)).toEqual(unknown);
+  }
+  expect(await readProcessed("../etc", open.token)).toEqual(unknown);
 });
 
 it("requires the right token and an open draft", async () => {

@@ -122,6 +122,15 @@ export async function processDraft(
   });
 }
 
+/** Null when the draft is not available, or has no processed copy. */
+export async function readProcessedImage(id: string, token: string) {
+  const draft = await openDraft(id, token);
+  if (!draft || draft.secondaryStorageKey === null || draft.secondarySizeBytes === null) return null;
+  const content = await getStorage().get(draft.secondaryStorageKey);
+  const { originalName: name, mimeType, secondarySizeBytes: sizeBytes } = draft;
+  return content && { content, name, mimeType, sizeBytes };
+}
+
 export type PublishOutcome = PublishedFile | "not-found" | "not-processed";
 
 /** Makes one version of a draft public and deletes the other. */

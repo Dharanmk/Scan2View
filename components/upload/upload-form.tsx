@@ -6,8 +6,7 @@ import { DraftSummary } from "@/components/upload/draft-summary";
 import { FilePicker } from "@/components/upload/file-picker";
 import { OptionsPanel } from "@/components/upload/options-panel";
 import { RetentionSelector } from "@/components/upload/retention-selector";
-import { UploadResult } from "@/components/upload/upload-result";
-import { type UploadPhase, useDraftUpload } from "@/components/upload/use-draft-upload";
+import type { DraftUpload, UploadPhase } from "@/components/upload/use-draft-upload";
 
 const ERROR_ID = "upload-error";
 
@@ -17,14 +16,9 @@ const BUSY_LABELS: Record<Exclude<UploadPhase, "idle">, string> = {
   publishing: "Creating QR code",
 };
 
-export function UploadForm() {
-  const upload = useDraftUpload();
+export function UploadForm({ upload }: { upload: DraftUpload }) {
   const { file, draft, phase, progress } = upload;
   const isBusy = phase !== "idle";
-
-  if (upload.published) {
-    return <UploadResult result={upload.published} onReset={upload.startOver} />;
-  }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -40,7 +34,7 @@ export function UploadForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="max-w-2xl rounded-card border border-border bg-surface p-4 sm:p-6"
+      className="rounded-card border border-border bg-surface p-4 sm:p-6"
     >
       {file && draft ? (
         <DraftSummary
