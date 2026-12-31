@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "@/lib/env";
+import { parseEnv as parse } from "@/lib/env";
+
+const DATABASE_URL = "postgres://user:secret@localhost:5432/app";
+const parseEnv = (source: Record<string, string | undefined>) => parse({ DATABASE_URL, ...source });
 
 describe("parseEnv", () => {
   it.each([
@@ -24,11 +27,31 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ APP_URL })).toThrow(`APP_URL ${message}`);
   });
 
-  it("provides local defaults for the database and storage", () => {
-    expect(parseEnv({ APP_URL: "http://localhost:3000" })).toMatchObject({
-      DATABASE_URL: "file:./data/scan2view.db",
-      STORAGE_LOCAL_DIR: "./data/uploads",
-    });
+  it("provides a local default for storage", () => {
+    expect(parseEnv({ APP_URL: "http://localhost:3000" }).STORAGE_LOCAL_DIR).toBe("./data/uploads");
+  });
+
+  it.each([
+    DATABASE_URL,
+    "postgresql://user:secret@127.0.0.1/app?sslmode=disable",
+    "postgresql://user:secret@db.example/app?sslmode=require",
+    "postgres://user:secret@db.example/app?sslmode=verify-full&channel_binding=require",
+  ])("accepts the database address %s", (url) => {
+    expect(parseEnv({ APP_URL: "http://localhost:3000", DATABASE_URL: url }).DATABASE_URL).toBe(url);
+  });
+
+  it.each([
+    ["a missing address", undefined, "is required"],
+    ["an empty address", "", "must be a PostgreSQL address"],
+    ["the old SQLite address", "file:./data/scan2view.db", "must be a PostgreSQL address"],
+    ["a remote host without TLS", "postgres://u:secret@db.example/app", "must include sslmode"],
+    ["TLS turned off", "postgres://u:secret@db.example/app?sslmode=disable", "must include sslmode"],
+    ["unverified TLS", "postgres://u:secret@db.example/app?sslmode=no-verify", "must include sslmode"],
+    ["a localhost lookalike", "postgres://u:secret@localhost.evil.example/app", "must include sslmode"],
+  ])("rejects %s", (_label, url, message) => {
+    const attempt = () => parseEnv({ APP_URL: "http://localhost:3000", DATABASE_URL: url });
+    expect(attempt).toThrow(`DATABASE_URL ${message}`);
+    expect(attempt).not.toThrow("secret");
   });
 
   it("provides safe defaults for rate limiting and cleanup, also when left blank", () => {

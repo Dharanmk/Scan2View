@@ -1,6 +1,4 @@
-import { mkdirSync } from "node:fs";
-import path from "node:path";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { getEnv } from "@/lib/env";
 import { PrismaClient } from "@/lib/generated/prisma/client";
 
@@ -8,10 +6,13 @@ import { PrismaClient } from "@/lib/generated/prisma/client";
 const globalStore = globalThis as typeof globalThis & { prisma?: PrismaClient };
 
 export function getDb(): PrismaClient {
-  if (!globalStore.prisma) {
-    const url = getEnv().DATABASE_URL;
-    mkdirSync(path.dirname(url.slice("file:".length)), { recursive: true });
-    globalStore.prisma = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url }) });
-  }
+  globalStore.prisma ??= new PrismaClient({
+    adapter: new PrismaPg({
+      connectionString: getEnv().DATABASE_URL,
+      max: 10,
+      // Without a limit, requests would wait forever for an unreachable database.
+      connectionTimeoutMillis: 10_000,
+    }),
+  });
   return globalStore.prisma;
 }

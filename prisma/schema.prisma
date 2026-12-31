@@ -4,7 +4,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 enum FileStatus {
@@ -31,12 +31,12 @@ model StoredFile {
   /// SHA-256 of the uploader's token, which deletes a file and opens a draft.
   /// The token itself is never stored.
   deleteTokenHash     String
-  createdAt           DateTime   @default(now())
+  createdAt           DateTime   @default(now()) @db.Timestamptz(3)
   /// For drafts this equals draftExpiresAt until publishing sets the real date.
-  expiresAt           DateTime
+  expiresAt           DateTime @db.Timestamptz(3)
   /// Set for drafts only.
-  draftExpiresAt      DateTime?
-  deletedAt           DateTime?
+  draftExpiresAt      DateTime? @db.Timestamptz(3)
+  deletedAt           DateTime? @db.Timestamptz(3)
 
   @@index([status, expiresAt])
   @@index([status, draftExpiresAt])

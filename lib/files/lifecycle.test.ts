@@ -9,7 +9,7 @@ import { getStorage } from "@/lib/storage";
 import { createTestApp } from "@/lib/testing/test-app";
 
 const CLEANUP_TOKEN = "test-cleanup-token-0123456789abcdef";
-const app = createTestApp({ CLEANUP_TOKEN });
+const app = await createTestApp({ CLEANUP_TOKEN });
 afterAll(() => app.close());
 
 const HOUR_MS = 60 * 60 * 1000;

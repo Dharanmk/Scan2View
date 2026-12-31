@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/files/route";
 import { createTestApp } from "@/lib/testing/test-app";
 
-const app = createTestApp({
+const app = await createTestApp({
   UPLOAD_RATE_LIMIT_MAX: "2",
   UPLOAD_RATE_LIMIT_WINDOW_SECONDS: "60",
   TRUSTED_CLIENT_IP_HEADER: "cf-connecting-ip",

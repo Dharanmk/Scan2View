@@ -10,7 +10,7 @@ import { deleteFile } from "@/lib/files/service";
 import { getStorage } from "@/lib/storage";
 import { createTestApp } from "@/lib/testing/test-app";
 
-const app = createTestApp();
+const app = await createTestApp();
 afterAll(() => app.close());
 
 const OPTIONS = { quality: 80, resize: { width: 50, height: 50 }, removeMetadata: true };
@@ -154,4 +154,13 @@ it("lets cleanup finish when the original could not be deleted", async () => {
   expect((await runCleanup()).unusedCopies).toEqual({ deleted: 1, failed: 0 });
   expect(app.storedKeys()).toEqual([(await record(id)).storageKey]);
   expect((await download(id)).response.status).toBe(200);
+});
+
+it("leaves nothing behind when a file is deleted while it is published", async () => {
+  const { id, token } = await newDraft();
+  await process(id, token);
+  const [, outcome] = await Promise.all([publish(id, token), deleteFile(id, token)]);
+  expect(outcome).toBe("deleted");
+  expect((await download(id)).response.status).toBe(404);
+  expect(app.storedKeys()).toEqual([]);
 });

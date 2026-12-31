@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-export const DEFAULT_DATABASE_URL = "file:./data/scan2view.db";
 const DEFAULT_STORAGE_LOCAL_DIR = "./data/uploads";
 
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -16,6 +15,17 @@ function isSecureOrLocal(value: string): boolean {
     protocol === "https:" ||
     (protocol === "http:" && LOCAL_HOSTNAMES.has(hostname))
   );
+}
+
+function isPostgresUrl(value: string): boolean {
+  return URL.canParse(value) && ["postgres:", "postgresql:"].includes(new URL(value).protocol);
+}
+
+const ENCRYPTED_SSL_MODES = new Set(["require", "verify-ca", "verify-full"]);
+
+function isEncryptedOrLocal(value: string): boolean {
+  const { hostname, searchParams } = new URL(value);
+  return LOCAL_HOSTNAMES.has(hostname) || ENCRYPTED_SSL_MODES.has(searchParams.get("sslmode") ?? "");
 }
 
 /** Lets optional variables be left blank in .env files. */
@@ -42,9 +52,14 @@ const envSchema = z.object({
       error: "must use https (http is allowed for localhost only)",
     }),
   DATABASE_URL: z
-    .string()
-    .startsWith("file:", { error: "must start with file: (SQLite)" })
-    .default(DEFAULT_DATABASE_URL),
+    .string({ error: "is required" })
+    .refine(isPostgresUrl, {
+      error: "must be a PostgreSQL address such as postgres://user:password@host/database",
+      abort: true,
+    })
+    .refine(isEncryptedOrLocal, {
+      error: "must include sslmode=require or stricter (optional for localhost only)",
+    }),
   STORAGE_LOCAL_DIR: z
     .string()
     .min(1, { error: "must not be empty" })

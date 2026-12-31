@@ -4,14 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Scan2View is a public website: upload a file, get a QR code, and anyone who scans it can preview the file in 2D or 3D until it expires (1, 7, or 30 days). It is being built in stages; upload, QR code, basic viewers, download, and delete work end to end. Uploads are rate limited, start as private drafts, and are published after a review step, where images can be resized and compressed. Not built yet: PDF compression, the S3 storage driver, PostgreSQL, and legal pages. It targets a long-running Node server, not serverless functions, because uploads go up to 25 MB.
+Scan2View is a public website: upload a file, get a QR code, and anyone who scans it can preview the file in 2D or 3D until it expires (1, 7, or 30 days). It is being built in stages; upload, QR code, basic viewers, download, and delete work end to end. Uploads are rate limited, start as private drafts, and are published after a review step, where images can be resized and compressed. Not built yet: PDF compression, the S3 storage driver, and legal pages. It targets a long-running Node server, not serverless functions, because uploads go up to 25 MB.
 
 ## Commands
 
 ```bash
 npm install         # also generates the Prisma client
-npm run db:migrate  # creates or updates the database
-npm run dev         # needs .env (copy .env.example)
+npm run db:start    # local PostgreSQL in the background; db:stop stops it
+npm run db:migrate  # creates or updates the tables
+npm run dev         # needs .env (copy .env.example) and the database
 npm run lint
 npm run typecheck   # generates Next.js route types, then runs tsc
 npm test            # all tests
@@ -36,8 +37,8 @@ npm run cleanup     # deletes expired files and drafts; safe to repeat
 - Viewers: images and PDFs share `zoom.ts` and `ZoomControls`; 3D goes through `model-scene.ts`, which draws only on change. `ImageViewer` is server-rendered, so it must not have a `style` prop on first render (the CSP blocks it). PDF decoders, character maps, and fonts are served from `public/pdfjs/`, which `npm install` fills and git ignores.
 - `GET /api/files/[id]` always sends an attachment with a sandbox CSP. Viewers load that same URL through `<img>` or fetch, so uploaded SVG scripts never run.
 - Rate limiting: `lib/rate-limit/` counts per client IP in fixed windows behind the `RateLimitStore` interface. The in-memory store only works for a single server process. The IP comes only from `TRUSTED_CLIENT_IP_HEADER`; Next.js route handlers cannot see the socket address, and `X-Forwarded-For` is refused because visitors can forge it.
-- Tests that need a database use `lib/testing/test-app.ts`, which creates a temporary SQLite database from the real migrations.
-- Prisma stays on 7.x: the client and SQLite adapter have no 8.x release matching the CLI. The client is generated into `lib/generated/` (gitignored). After changing `prisma/schema.prisma`, run `npx prisma migrate dev --name <change>`.
+- Tests that need a database use `lib/testing/test-app.ts`, which starts an in-memory PostgreSQL (PGlite) from the real migrations. PGlite runs one query at a time, so it cannot prove behavior under true parallel load.
+- Prisma stays on 7.x: the client and PostgreSQL adapter have no 8.x release matching the CLI. The client is generated into `lib/generated/` (gitignored). After changing `prisma/schema.prisma`, run `npx prisma migrate dev --name <change>`.
 - Theme: an explicit choice is stored in a `theme` cookie and rendered by the root layout as `data-theme`; without a cookie, CSS follows the system preference. Reading the cookie makes every page dynamic, which the CSP nonces also require.
 - Colors are CSS variables in `app/globals.css`, exposed as Tailwind tokens (`bg-surface`, `text-muted`). The dark palette appears twice there; keep both copies in sync.
 

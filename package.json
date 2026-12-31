@@ -13,11 +13,13 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "postinstall": "prisma generate && node scripts/copy-pdfjs-assets.mjs",
+    "db:start": "prisma dev --detach --name scan2view",
+    "db:stop": "prisma dev stop scan2view",
     "db:migrate": "prisma migrate deploy",
     "cleanup": "tsx scripts/cleanup.ts"
   },
   "dependencies": {
-    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "lucide-react": "^1.98.0",
     "next": "16.5.3",
@@ -30,6 +32,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22",
     "@types/qrcode": "^1.5.6",
