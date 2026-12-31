@@ -12,7 +12,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "postinstall": "prisma generate",
+    "postinstall": "prisma generate && node scripts/copy-pdfjs-assets.mjs",
     "db:migrate": "prisma migrate deploy",
     "cleanup": "tsx scripts/cleanup.ts"
   },

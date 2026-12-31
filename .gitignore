@@ -48,3 +48,6 @@ next-env.d.ts
 
 # generated Prisma client
 /lib/generated/
+
+# copied from pdfjs-dist by scripts/copy-pdfjs-assets.mjs
+/public/pdfjs/

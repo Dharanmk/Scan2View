@@ -19,7 +19,9 @@ export function contentSecurityPolicy(nonce: string, isDevelopment: boolean): st
     "font-src": ["'self'"],
     // glTF models fetch their embedded buffers from data: and textures from blob:.
     "connect-src": ["'self'", "data:", "blob:", ...(isDevelopment ? ["ws:", "wss:"] : [])],
-    // The pdf.js worker.
+    // The pdf.js worker. Its WebAssembly decoders need no permission here, because
+    // a worker follows the policy of its own script, and /_next/static has none.
+    // If it ever gets this one, script-src will need 'wasm-unsafe-eval'.
     "worker-src": ["'self'"],
     "object-src": ["'none'"],
     "frame-src": ["'none'"],

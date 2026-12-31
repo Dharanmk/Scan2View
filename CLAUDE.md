@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Scan2View is a public website: upload a file, get a QR code, and anyone who scans it can preview the file in 2D or 3D until it expires (1, 7, or 30 days). It is being built in stages; upload, QR code, basic viewers, download, and delete work end to end. Uploads are rate limited, start as private drafts, and are published after a review step, where images can be resized and compressed. Not built yet: PDF compression, the S3 storage driver, PostgreSQL, legal pages, and the full viewer controls. It targets a long-running Node server, not serverless functions, because uploads go up to 25 MB.
+Scan2View is a public website: upload a file, get a QR code, and anyone who scans it can preview the file in 2D or 3D until it expires (1, 7, or 30 days). It is being built in stages; upload, QR code, basic viewers, download, and delete work end to end. Uploads are rate limited, start as private drafts, and are published after a review step, where images can be resized and compressed. Not built yet: PDF compression, the S3 storage driver, PostgreSQL, and legal pages. It targets a long-running Node server, not serverless functions, because uploads go up to 25 MB.
 
 ## Commands
 
@@ -33,6 +33,7 @@ npm run cleanup     # deletes expired files and drafts; safe to repeat
 - `lib/validation/file-formats.ts` is the single list of accepted formats (extensions, MIME type, preview kind). A new format also needs a check in `file-content.ts`.
 - File `status` is `draft`, `active`, or `deleted`. Pages must read through `findAvailableFile`, which never returns drafts; the download route uses `findReadableFile`, which returns a draft only with its token (`x-draft-token` header). Unknown, expired, deleted, and locked files must all look the same to clients. Never return `storageKey` or `deleteTokenHash` to clients.
 - Security headers: `next.config.ts` sets the general ones, and `proxy.ts` adds a CSP with a per-request nonce (`lib/security/csp.ts`). The proxy must not match `/api/`, because it would cut upload bodies off at 10 MB. `connect-src` needs `data:` and `blob:` for textures and buffers inside glTF files. Inline scripts and `style` attributes in server HTML are blocked. After changing a viewer or the CSP, test every file type in a browser.
+- Viewers: images and PDFs share `zoom.ts` and `ZoomControls`; 3D goes through `model-scene.ts`, which draws only on change. `ImageViewer` is server-rendered, so it must not have a `style` prop on first render (the CSP blocks it). PDF decoders, character maps, and fonts are served from `public/pdfjs/`, which `npm install` fills and git ignores.
 - `GET /api/files/[id]` always sends an attachment with a sandbox CSP. Viewers load that same URL through `<img>` or fetch, so uploaded SVG scripts never run.
 - Rate limiting: `lib/rate-limit/` counts per client IP in fixed windows behind the `RateLimitStore` interface. The in-memory store only works for a single server process. The IP comes only from `TRUSTED_CLIENT_IP_HEADER`; Next.js route handlers cannot see the socket address, and `X-Forwarded-For` is refused because visitors can forge it.
 - Tests that need a database use `lib/testing/test-app.ts`, which creates a temporary SQLite database from the real migrations.
