@@ -6,7 +6,12 @@ import { getEnv } from "@/lib/env";
  */
 export function validateEnvOrExit() {
   try {
-    getEnv();
+    const env = getEnv();
+    if (process.env.NODE_ENV === "production" && !env.TRUSTED_CLIENT_IP_HEADER) {
+      console.warn(
+        "TRUSTED_CLIENT_IP_HEADER is not set, so all visitors share one upload limit. See .env.example.",
+      );
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

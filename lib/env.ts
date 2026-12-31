@@ -18,6 +18,19 @@ function isSecureOrLocal(value: string): boolean {
   );
 }
 
+/** Lets optional variables be left blank in .env files. */
+const emptyAsUnset = (value: unknown) => (value === "" ? undefined : value);
+
+const positiveInteger = (max: number) =>
+  z.coerce
+    .number({ error: "must be a whole number" })
+    .int({ error: "must be a whole number" })
+    .min(1, { error: "must be at least 1" })
+    .max(max, { error: `must be at most ${max}` });
+
+// Visitors can put anything in these, and proxies often append instead of replacing.
+const SPOOFABLE_IP_HEADERS = new Set(["x-forwarded-for", "forwarded"]);
+
 const envSchema = z.object({
   APP_URL: z
     .string({ error: "is required" })
@@ -36,6 +49,26 @@ const envSchema = z.object({
     .string()
     .min(1, { error: "must not be empty" })
     .default(DEFAULT_STORAGE_LOCAL_DIR),
+  UPLOAD_RATE_LIMIT_MAX: z.preprocess(emptyAsUnset, positiveInteger(100_000).default(20)),
+  UPLOAD_RATE_LIMIT_WINDOW_SECONDS: z.preprocess(
+    emptyAsUnset,
+    positiveInteger(24 * 60 * 60).default(60 * 60),
+  ),
+  TRUSTED_CLIENT_IP_HEADER: z.preprocess(
+    emptyAsUnset,
+    z
+      .string()
+      .toLowerCase()
+      .regex(/^[a-z0-9-]+$/, { error: "must be a single header name" })
+      .refine((name) => !SPOOFABLE_IP_HEADERS.has(name), {
+        error: "must be a header your host overwrites; X-Forwarded-For can be forged",
+      })
+      .optional(),
+  ),
+  CLEANUP_TOKEN: z.preprocess(
+    emptyAsUnset,
+    z.string().min(32, { error: "must be at least 32 characters" }).optional(),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -1,18 +1,21 @@
 import { z } from "zod";
-import { deleteFile, findAvailableFile } from "@/lib/files/service";
+import { deleteFile, findReadableFile } from "@/lib/files/service";
 import { apiError } from "@/lib/http/api-error";
 import { attachmentDisposition } from "@/lib/http/content-disposition";
 import { getStorage } from "@/lib/storage";
 
 const EXPIRED = "This file has expired or does not exist.";
-const deleteTokenSchema = z.string().min(1).max(128);
+const tokenSchema = z.string().min(1).max(128);
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: RouteContext<"/api/files/[id]">,
 ): Promise<Response> {
   try {
-    const file = await findAvailableFile((await params).id);
+    // Drafts need their token. It travels in a header because URLs end up in
+    // logs and browser history.
+    const draftToken = tokenSchema.safeParse(request.headers.get("x-draft-token")).data;
+    const file = await findReadableFile((await params).id, draftToken);
     const content = file && (await getStorage().get(file.storageKey));
     if (!content) return apiError(404, EXPIRED);
 
@@ -41,7 +44,7 @@ export async function DELETE(
   request: Request,
   { params }: RouteContext<"/api/files/[id]">,
 ): Promise<Response> {
-  const token = deleteTokenSchema.safeParse(request.headers.get("x-delete-token"));
+  const token = tokenSchema.safeParse(request.headers.get("x-delete-token"));
   if (!token.success) return apiError(400, "The delete token is missing or not valid.");
 
   try {

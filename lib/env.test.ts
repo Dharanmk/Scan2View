@@ -31,6 +31,33 @@ describe("parseEnv", () => {
     });
   });
 
+  it("provides safe defaults for rate limiting and cleanup, also when left blank", () => {
+    const defaults = { UPLOAD_RATE_LIMIT_MAX: 20, UPLOAD_RATE_LIMIT_WINDOW_SECONDS: 3600 };
+    const blank = {
+      UPLOAD_RATE_LIMIT_MAX: "",
+      UPLOAD_RATE_LIMIT_WINDOW_SECONDS: "",
+      TRUSTED_CLIENT_IP_HEADER: "",
+      CLEANUP_TOKEN: "",
+    };
+    for (const extra of [{}, blank]) {
+      const env = parseEnv({ APP_URL: "http://localhost:3000", ...extra });
+      expect(env).toMatchObject(defaults);
+      expect(env.TRUSTED_CLIENT_IP_HEADER).toBeUndefined();
+      expect(env.CLEANUP_TOKEN).toBeUndefined();
+    }
+  });
+
+  it.each([
+    ["UPLOAD_RATE_LIMIT_MAX", "0"],
+    ["UPLOAD_RATE_LIMIT_MAX", "lots"],
+    ["UPLOAD_RATE_LIMIT_WINDOW_SECONDS", "1.5"],
+    ["TRUSTED_CLIENT_IP_HEADER", "X-Forwarded-For"],
+    ["TRUSTED_CLIENT_IP_HEADER", "a, b"],
+    ["CLEANUP_TOKEN", "too-short"],
+  ])("rejects %s=%s", (name, value) => {
+    expect(() => parseEnv({ APP_URL: "http://localhost:3000", [name]: value })).toThrow(name);
+  });
+
   it("does not leak the rejected value", () => {
     expect(() => parseEnv({ APP_URL: "hunter2" })).toThrow(
       expect.objectContaining({ message: expect.not.stringContaining("hunter2") }),

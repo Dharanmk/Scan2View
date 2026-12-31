@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Scan2View is a public website: upload a file, get a QR code, and anyone who scans it can preview the file in 2D or 3D until it expires (1, 7, or 30 days). It is being built in stages; upload, QR code, basic viewers, download, and delete work end to end. Not built yet: rate limiting, site-wide security headers and CSP nonces, the S3 storage driver, PostgreSQL, cleanup, legal pages, and the full viewer controls. It targets a long-running Node server, not serverless functions, because uploads go up to 25 MB.
+Scan2View is a public website: upload a file, get a QR code, and anyone who scans it can preview the file in 2D or 3D until it expires (1, 7, or 30 days). It is being built in stages; upload, QR code, basic viewers, download, and delete work end to end. Uploads are rate limited, and drafts exist in the data model but no public route creates them yet. Not built yet: image processing and the confirmation step, site-wide security headers and CSP nonces, the S3 storage driver, PostgreSQL, legal pages, and the full viewer controls. It targets a long-running Node server, not serverless functions, because uploads go up to 25 MB.
 
 ## Commands
 
@@ -18,6 +18,7 @@ npm test            # all tests
 npx vitest run lib/env.test.ts        # one file
 npx vitest run -t "rejects a path"    # by test name
 npm run build
+npm run cleanup     # deletes expired files and drafts; safe to repeat
 ```
 
 ## Architecture notes
@@ -26,8 +27,10 @@ npm run build
 - `lib/env.ts` is the only place that reads configuration from `process.env`. `instrumentation-node.ts` calls it at startup and exits on bad configuration. It is not evaluated during `next build`.
 - Upload flow: `app/api/files/route.ts` caps the body while reading it, validates fields with zod, then checks content in `lib/validation/file-content.ts`. `lib/files/service.ts` owns everything that touches both storage and the database; routes and pages go through it.
 - `lib/validation/file-formats.ts` is the single list of accepted formats (extensions, MIME type, preview kind). A new format also needs a check in `file-content.ts`.
-- Reads must use `findAvailableFile`, which treats unknown, expired, and deleted files the same. Never return `storageKey` or `deleteTokenHash` to clients.
+- File `status` is `draft`, `active`, or `deleted`. Pages must read through `findAvailableFile`, which never returns drafts; the download route uses `findReadableFile`, which returns a draft only with its token (`x-draft-token` header). Unknown, expired, deleted, and locked files must all look the same to clients. Never return `storageKey` or `deleteTokenHash` to clients.
 - `GET /api/files/[id]` always sends an attachment with a sandbox CSP. Viewers load that same URL through `<img>` or fetch, so uploaded SVG scripts never run.
+- Rate limiting: `lib/rate-limit/` counts per client IP in fixed windows behind the `RateLimitStore` interface. The in-memory store only works for a single server process. The IP comes only from `TRUSTED_CLIENT_IP_HEADER`; Next.js route handlers cannot see the socket address, and `X-Forwarded-For` is refused because visitors can forge it.
+- Tests that need a database use `lib/testing/test-app.ts`, which creates a temporary SQLite database from the real migrations.
 - Prisma stays on 7.x: the client and SQLite adapter have no 8.x release matching the CLI. The client is generated into `lib/generated/` (gitignored). After changing `prisma/schema.prisma`, run `npx prisma migrate dev --name <change>`.
 - Theme: an explicit choice is stored in a `theme` cookie and rendered by the root layout as `data-theme`; without a cookie, CSS follows the system preference. Reading the cookie makes every page dynamic, which the planned CSP nonces also require.
 - Colors are CSS variables in `app/globals.css`, exposed as Tailwind tokens (`bg-surface`, `text-muted`). The dark palette appears twice there; keep both copies in sync.

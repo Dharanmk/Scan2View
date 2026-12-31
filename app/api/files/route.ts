@@ -1,6 +1,7 @@
 import { createFile } from "@/lib/files/service";
 import { apiError } from "@/lib/http/api-error";
 import { BodyTooLargeError, InvalidFormDataError, readFormData } from "@/lib/http/form-data";
+import { enforceUploadLimit } from "@/lib/rate-limit/upload-limit";
 import { checkFileContent } from "@/lib/validation/file-content";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, precheckFile } from "@/lib/validation/upload-policy";
 import { sanitizeFileName, uploadRequestSchema } from "@/lib/validation/upload-request";
@@ -10,6 +11,10 @@ const FORM_OVERHEAD_BYTES = 64 * 1024;
 
 export async function POST(request: Request): Promise<Response> {
   try {
+    // Before the body is read, so refused uploads cost almost nothing.
+    const refusal = await enforceUploadLimit(request.headers);
+    if (refusal) return refusal;
+
     const formData = await readFormData(request, MAX_UPLOAD_BYTES + FORM_OVERHEAD_BYTES);
     const parsed = uploadRequestSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) {
