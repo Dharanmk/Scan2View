@@ -41,6 +41,29 @@ it.each(["application/pdf", "image/svg+xml", "model/stl", "model/step"])(
   },
 );
 
+it("answers a wrong delete token exactly like an unknown ID, and deletes nothing", async () => {
+  const remove = async (id: string, token: string) => {
+    const headers = { "x-delete-token": token };
+    const response = await DELETE(new Request("http://localhost", { method: "DELETE", headers }), context(id));
+    return { status: response.status, headers: [...response.headers], body: await response.text() };
+  };
+  const unknown = await remove("A".repeat(22), "wrong");
+  expect(unknown.status).toBe(404);
+
+  const [draft, active, expired, deleted] = await Promise.all([1, 2, 3, 4].map(() => createDraft(file)));
+  for (const { id, token } of [active, expired, deleted]) {
+    await publishDraft(id, token, { retentionDays: 1, version: "original" });
+  }
+  await getDb().storedFile.update({ where: { id: expired.id }, data: { expiresAt: new Date(0) } });
+  expect((await remove(deleted.id, deleted.token)).status).toBe(204);
+
+  for (const { id } of [draft, active, expired, deleted]) {
+    expect(await remove(id, "wrong")).toEqual(unknown);
+  }
+  expect((await fetchFile(active.id)).status).toBe(200);
+  expect((await record(draft.id)).status).toBe("draft");
+});
+
 describe("draft access", () => {
   it("serves a draft only with its own token", async () => {
     const draft = await createDraft(file);

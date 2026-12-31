@@ -91,10 +91,17 @@ describe("parseEnv", () => {
   });
 
   it("provides safe defaults for rate limiting and cleanup, also when left blank", () => {
-    const defaults = { UPLOAD_RATE_LIMIT_MAX: 20, UPLOAD_RATE_LIMIT_WINDOW_SECONDS: 3600 };
+    const defaults = {
+      UPLOAD_RATE_LIMIT_MAX: 20,
+      UPLOAD_RATE_LIMIT_WINDOW_SECONDS: 3600,
+      DOWNLOAD_RATE_LIMIT_MAX: 300,
+      DOWNLOAD_RATE_LIMIT_WINDOW_SECONDS: 3600,
+    };
     const blank = {
       UPLOAD_RATE_LIMIT_MAX: "",
       UPLOAD_RATE_LIMIT_WINDOW_SECONDS: "",
+      DOWNLOAD_RATE_LIMIT_MAX: "",
+      DOWNLOAD_RATE_LIMIT_WINDOW_SECONDS: "",
       TRUSTED_CLIENT_IP_HEADER: "",
       CLEANUP_TOKEN: "",
     };
@@ -110,6 +117,8 @@ describe("parseEnv", () => {
     ["UPLOAD_RATE_LIMIT_MAX", "0"],
     ["UPLOAD_RATE_LIMIT_MAX", "lots"],
     ["UPLOAD_RATE_LIMIT_WINDOW_SECONDS", "1.5"],
+    ["DOWNLOAD_RATE_LIMIT_MAX", "0"],
+    ["DOWNLOAD_RATE_LIMIT_WINDOW_SECONDS", "86401"],
     ["TRUSTED_CLIENT_IP_HEADER", "X-Forwarded-For"],
     ["TRUSTED_CLIENT_IP_HEADER", "a, b"],
     ["CLEANUP_TOKEN", "too-short"],

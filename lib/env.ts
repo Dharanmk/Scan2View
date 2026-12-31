@@ -38,6 +38,11 @@ const positiveInteger = (max: number) =>
     .min(1, { error: "must be at least 1" })
     .max(max, { error: `must be at most ${max}` });
 
+const rateLimitWindow = z.preprocess(
+  emptyAsUnset,
+  positiveInteger(24 * 60 * 60).default(60 * 60),
+);
+
 // Visitors can put anything in these, and proxies often append instead of replacing.
 const SPOOFABLE_IP_HEADERS = new Set(["x-forwarded-for", "forwarded"]);
 
@@ -69,10 +74,9 @@ const envSchema = z.object({
     .min(1, { error: "must not be empty" })
     .default(DEFAULT_STORAGE_LOCAL_DIR),
   UPLOAD_RATE_LIMIT_MAX: z.preprocess(emptyAsUnset, positiveInteger(100_000).default(20)),
-  UPLOAD_RATE_LIMIT_WINDOW_SECONDS: z.preprocess(
-    emptyAsUnset,
-    positiveInteger(24 * 60 * 60).default(60 * 60),
-  ),
+  UPLOAD_RATE_LIMIT_WINDOW_SECONDS: rateLimitWindow,
+  DOWNLOAD_RATE_LIMIT_MAX: z.preprocess(emptyAsUnset, positiveInteger(100_000).default(300)),
+  DOWNLOAD_RATE_LIMIT_WINDOW_SECONDS: rateLimitWindow,
   TRUSTED_CLIENT_IP_HEADER: z.preprocess(
     emptyAsUnset,
     z

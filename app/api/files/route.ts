@@ -3,6 +3,7 @@ import { apiError } from "@/lib/http/api-error";
 import { BodyTooLargeError, InvalidFormDataError, readFormData } from "@/lib/http/form-data";
 import { enforceUploadLimit } from "@/lib/rate-limit/upload-limit";
 import { checkFileContent } from "@/lib/validation/file-content";
+import { formatFromFileName } from "@/lib/validation/file-formats";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, precheckFile } from "@/lib/validation/upload-policy";
 import { sanitizeFileName, uploadRequestSchema } from "@/lib/validation/upload-request";
 
@@ -25,7 +26,10 @@ export async function POST(request: Request): Promise<Response> {
     const { file } = parsed.data;
     const name = sanitizeFileName(file.name);
     const problem = precheckFile({ name, size: file.size });
-    if (problem) return apiError(file.size > MAX_UPLOAD_BYTES ? 413 : 415, problem);
+    if (problem) {
+      const status = !formatFromFileName(name) ? 415 : file.size === 0 ? 400 : 413;
+      return apiError(status, problem);
+    }
 
     const content = new Uint8Array(await file.arrayBuffer());
     const check = checkFileContent(name, content);

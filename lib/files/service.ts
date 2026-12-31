@@ -29,13 +29,13 @@ export async function findReadableFile(
   return mayOpenDraft ? file : null;
 }
 
-export type DeleteOutcome = "deleted" | "not-found" | "forbidden";
+export type DeleteOutcome = "deleted" | "not-found";
 
+/** A wrong token gives the same outcome as an unknown ID, so it never reveals that a file exists. */
 export async function deleteFile(id: string, token: string): Promise<DeleteOutcome> {
   if (!isValidId(id)) return "not-found";
   const file = await getDb().storedFile.findUnique({ where: { id } });
-  if (!file) return "not-found";
-  if (!tokenMatchesHash(token, file.deleteTokenHash)) return "forbidden";
+  if (!file || !tokenMatchesHash(token, file.deleteTokenHash)) return "not-found";
   if (file.status === "deleted") return "deleted";
 
   await removeFile(id);

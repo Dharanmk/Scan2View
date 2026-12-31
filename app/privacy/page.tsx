@@ -57,8 +57,9 @@ export default function PrivacyPage() {
 
       <LegalSection title="IP addresses">
         <p>
-          To limit how many files one visitor can upload, the server counts uploads by IP address.
-          These counts are held in the memory of the server and are not saved in the database.
+          To limit how much one visitor can upload and download, the server counts uploads and
+          downloads by IP address. These counts are held in the memory of the server and are not
+          saved in the database.
         </p>
       </LegalSection>
 

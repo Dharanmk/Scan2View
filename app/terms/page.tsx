@@ -11,7 +11,7 @@ export default function TermsPage() {
         <p>
           Scan2View stores a file you upload, creates a QR code for it, and lets anyone with the code
           or link view and download the file for a limited time. One file can be up to{" "}
-          {MAX_UPLOAD_MB} MB, and the number of uploads per visitor is limited.
+          {MAX_UPLOAD_MB} MB, and the number of uploads and downloads per visitor is limited.
         </p>
       </LegalSection>
 

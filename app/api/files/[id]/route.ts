@@ -2,6 +2,7 @@ import { z } from "zod";
 import { deleteFile, findReadableFile } from "@/lib/files/service";
 import { apiError } from "@/lib/http/api-error";
 import { attachmentDisposition } from "@/lib/http/content-disposition";
+import { enforceDownloadLimit } from "@/lib/rate-limit/upload-limit";
 import { getStorage } from "@/lib/storage";
 
 const EXPIRED = "This file has expired or does not exist.";
@@ -12,6 +13,10 @@ export async function GET(
   { params }: RouteContext<"/api/files/[id]">,
 ): Promise<Response> {
   try {
+    // Before the lookup, so requests for unknown files count too.
+    const refusal = await enforceDownloadLimit(request.headers);
+    if (refusal) return refusal;
+
     // Drafts need their token. It travels in a header because URLs end up in
     // logs and browser history.
     const draftToken = tokenSchema.safeParse(request.headers.get("x-draft-token")).data;
@@ -51,7 +56,6 @@ export async function DELETE(
   try {
     const outcome = await deleteFile((await params).id, token.data);
     if (outcome === "not-found") return apiError(404, EXPIRED);
-    if (outcome === "forbidden") return apiError(403, "The delete token is not correct.");
     return new Response(null, { status: 204 });
   } catch (error) {
     console.error("Delete failed", error);

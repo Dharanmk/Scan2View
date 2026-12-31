@@ -13,9 +13,12 @@ afterAll(() => app.close());
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"] }));
 afterEach(() => void vi.useRealTimers());
 
-function upload(headers: Record<string, string>): Promise<Response> {
+function upload(
+  headers: Record<string, string>,
+  file = new File(["%PDF-1.7"], "plan.pdf"),
+): Promise<Response> {
   const body = new FormData();
-  body.set("file", new File(["%PDF-1.7"], "plan.pdf"));
+  body.set("file", file);
   return POST(new Request("http://localhost/api/files", { method: "POST", body, headers }));
 }
 
@@ -44,4 +47,14 @@ it("cannot be avoided by forging X-Forwarded-For or omitting the trusted header"
     statuses.push((await upload({ "x-forwarded-for": address })).status);
   }
   expect(statuses).toEqual([201, 201, 429]);
+});
+
+it.each([
+  ["an empty file", new File([], "plan.pdf"), 400, "This file is empty. Choose another file."],
+  ["an empty file of an unsupported type", new File([], "run.exe"), 415, "not supported"],
+  ["content that does not match", new File(["%PDF-1.7"], "plan.png"), 415, "does not match"],
+])("refuses %s", async (label, file, status, message) => {
+  const response = await upload({ "cf-connecting-ip": `203.0.113.${100 + label.length}` }, file);
+  expect(response.status).toBe(status);
+  expect((await response.json()).error).toContain(message);
 });
