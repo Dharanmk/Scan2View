@@ -29,6 +29,18 @@ beforeEach(async () => {
   await getDb().storedFile.deleteMany();
 });
 
+it.each(["application/pdf", "image/svg+xml", "model/stl", "model/step"])(
+  "always sends %s as a sandboxed download",
+  async (mimeType) => {
+    const { id, token } = await createDraft({ ...file, mimeType });
+    const { headers } = await fetchFile(id, { "x-draft-token": token });
+    expect(headers.get("content-type")).toBe(mimeType);
+    expect(headers.get("content-disposition")).toMatch(/^attachment;/);
+    expect(headers.get("x-content-type-options")).toBe("nosniff");
+    expect(headers.get("content-security-policy")).toMatch(/default-src 'none'.*frame-ancestors 'none'; sandbox/);
+  },
+);
+
 describe("draft access", () => {
   it("serves a draft only with its own token", async () => {
     const draft = await createDraft(file);
