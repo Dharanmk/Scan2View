@@ -1,10 +1,11 @@
 "use client";
 
 import { Grid3x3, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { loadModel } from "@/components/viewer/load-model";
 import { createModelScene, disposeModel, type ModelScene } from "@/components/viewer/model-scene";
-import { PREVIEW_FAILED, PreviewMessage } from "@/components/viewer/preview-message";
+import { PreviewMessage } from "@/components/viewer/preview-message";
+import { RequestError } from "@/components/viewer/request-status";
 import { ToolButton, ViewerToolbar } from "@/components/viewer/viewer-toolbar";
 
 const HINT_ID = "model-hint";
@@ -14,26 +15,23 @@ interface ModelViewerProps {
   url: string;
   name: string;
   mimeType: string;
-  failureMessage?: string;
+  onFailure: (error: unknown) => void;
 }
 
-export default function ModelViewer({
-  url,
-  name,
-  mimeType,
-  failureMessage = PREVIEW_FAILED,
-}: ModelViewerProps) {
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+export default function ModelViewer({ url, name, mimeType, onFailure }: ModelViewerProps) {
+  const [status, setStatus] = useState<"loading" | "ready">("loading");
   const [isWireframe, setIsWireframe] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<ModelScene | null>(null);
+  // Lets the effect report a failure without running again when the callback changes.
+  const reportFailure = useEffectEvent(onFailure);
 
   useEffect(() => {
     const abort = new AbortController();
 
     async function load() {
       const response = await fetch(url, { signal: abort.signal });
-      if (!response.ok) throw new Error(`Unexpected status ${response.status}`);
+      if (!response.ok) throw new RequestError(response.status);
       const model = await loadModel(await response.arrayBuffer(), mimeType);
       if (abort.signal.aborted || !containerRef.current) return disposeModel(model);
 
@@ -52,7 +50,7 @@ export default function ModelViewer({
     load().catch((error: unknown) => {
       if (abort.signal.aborted) return;
       console.error("Model preview failed", error);
-      setStatus("failed");
+      reportFailure(error);
     });
     return () => {
       abort.abort();
@@ -71,8 +69,6 @@ export default function ModelViewer({
     sceneRef.current?.setWireframe(false);
     setIsWireframe(false);
   }
-
-  if (status === "failed") return <PreviewMessage>{failureMessage}</PreviewMessage>;
 
   const isLoading = status === "loading";
   return (

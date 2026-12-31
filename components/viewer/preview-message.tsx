@@ -9,4 +9,5 @@ export function PreviewMessage({ children }: { children: ReactNode }) {
   );
 }
 
+export const TOO_MANY_DOWNLOADS = "Too many downloads. Try again later.";
 export const PREVIEW_FAILED = "This preview could not be shown. You can still download the file.";

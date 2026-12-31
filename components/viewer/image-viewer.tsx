@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { PREVIEW_FAILED, PreviewMessage } from "@/components/viewer/preview-message";
+import { findRequestError } from "@/components/viewer/request-status";
 import { useElementWidth } from "@/components/viewer/use-element-width";
 import { ViewerToolbar } from "@/components/viewer/viewer-toolbar";
 import { fitWidthScale, keepCenter } from "@/components/viewer/zoom";
@@ -18,11 +18,10 @@ const MAX_VIEWPORT_HEIGHT = 0.75;
 interface ImageViewerProps {
   url: string;
   name: string;
-  failureMessage?: string;
+  onFailure: (error: unknown) => void;
 }
 
-export function ImageViewer({ url, name, failureMessage = PREVIEW_FAILED }: ImageViewerProps) {
-  const [hasFailed, setHasFailed] = useState(false);
+export function ImageViewer({ url, name, onFailure }: ImageViewerProps) {
   const [size, setSize] = useState<Dimensions | null>(null);
   const [zoom, setZoom] = useState<Zoom>("whole");
   const containerRef = useRef<HTMLDivElement>(null);
@@ -46,8 +45,6 @@ export function ImageViewer({ url, name, failureMessage = PREVIEW_FAILED }: Imag
     // Loads it again, so that onLoad or onError reports the outcome.
     else image.src = url;
   }, [url]);
-
-  if (hasFailed) return <PreviewMessage>{failureMessage}</PreviewMessage>;
 
   function currentScale(): number | null {
     if (!size || availableWidth === 0) return null;
@@ -89,7 +86,7 @@ export function ImageViewer({ url, name, failureMessage = PREVIEW_FAILED }: Imag
           src={url}
           alt={name}
           onLoad={(event) => readSize(event.currentTarget)}
-          onError={() => setHasFailed(true)}
+          onError={() => void findRequestError(url).then(onFailure)}
           className={`mx-auto block bg-white ${isWhole ? "max-h-[75vh] max-w-full" : "max-w-none"}`}
           // Must stay unset for the first render: the security policy blocks
           // style attributes in server HTML, but not changes made by scripts.

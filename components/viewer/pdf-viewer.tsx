@@ -9,8 +9,8 @@ import {
   type PDFPageProxy,
   RenderingCancelledException,
 } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { useEffect, useRef, useState } from "react";
-import { PREVIEW_FAILED, PreviewMessage } from "@/components/viewer/preview-message";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { PreviewMessage } from "@/components/viewer/preview-message";
 import { useElementWidth } from "@/components/viewer/use-element-width";
 import { ToolButton, ViewerToolbar } from "@/components/viewer/viewer-toolbar";
 import { canvasScale, fitWidthScale, keepCenter } from "@/components/viewer/zoom";
@@ -39,27 +39,28 @@ const PIXELS_PER_POINT = 96 / 72;
 interface PdfViewerProps {
   url: string;
   name: string;
-  failureMessage?: string;
+  onFailure: (error: unknown) => void;
 }
 
 /** Shows one page at a time, which keeps memory use low for long documents. */
-export default function PdfViewer({ url, name, failureMessage = PREVIEW_FAILED }: PdfViewerProps) {
+export default function PdfViewer({ url, name, onFailure }: PdfViewerProps) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [page, setPage] = useState<PDFPageProxy | null>(null);
   const [zoom, setZoom] = useState<"width" | number>("width");
-  const [hasFailed, setHasFailed] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const shownPage = useRef<PDFPageProxy | null>(null);
   const availableWidth = useElementWidth(containerRef);
+  // Lets the effects report a failure without running again when the callback changes.
+  const reportFailure = useEffectEvent(onFailure);
 
   useEffect(() => {
     let isCurrent = true;
     const task = getDocument({ url, ...PDFJS_ASSETS });
     task.promise.then(
       (document) => isCurrent && setPdf(document),
-      () => isCurrent && setHasFailed(true),
+      (error: unknown) => isCurrent && reportFailure(error),
     );
     return () => {
       isCurrent = false;
@@ -71,7 +72,7 @@ export default function PdfViewer({ url, name, failureMessage = PREVIEW_FAILED }
     let isCurrent = true;
     pdf?.getPage(pageNumber).then(
       (loaded) => isCurrent && setPage(loaded),
-      () => isCurrent && setHasFailed(true),
+      (error: unknown) => isCurrent && reportFailure(error),
     );
     return () => {
       isCurrent = false;
@@ -113,7 +114,7 @@ export default function PdfViewer({ url, name, failureMessage = PREVIEW_FAILED }
         }
       },
       (error: unknown) => {
-        if (isCurrent && !(error instanceof RenderingCancelledException)) setHasFailed(true);
+        if (isCurrent && !(error instanceof RenderingCancelledException)) reportFailure(error);
       },
     );
     return () => {
@@ -126,8 +127,6 @@ export default function PdfViewer({ url, name, failureMessage = PREVIEW_FAILED }
     setZoom("width");
     containerRef.current?.scrollTo(0, 0);
   }
-
-  if (hasFailed) return <PreviewMessage>{failureMessage}</PreviewMessage>;
 
   return (
     <div>
