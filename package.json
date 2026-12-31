@@ -12,6 +12,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:pages": "vitest run --config vitest.pages.config.mts",
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "postinstall": "prisma generate && node scripts/copy-pdfjs-assets.mjs",
     "db:start": "prisma dev --detach --name scan2view",
