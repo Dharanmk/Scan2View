@@ -9,7 +9,7 @@ export function validateEnvOrExit() {
     const env = getEnv();
     if (process.env.NODE_ENV === "production" && !env.TRUSTED_CLIENT_IP_HEADER) {
       console.warn(
-        "TRUSTED_CLIENT_IP_HEADER is not set, so all visitors share one upload limit. See .env.example.",
+        "TRUSTED_CLIENT_IP_HEADER is not set, so all visitors share one upload and one download limit. See .env.example.",
       );
     }
   } catch (error) {

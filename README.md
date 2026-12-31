@@ -68,10 +68,12 @@ After restarting your computer, run `npm run db:start` again. The data is kept.
 | `S3_ENDPOINT` | Cloudflare R2 only | No | Storage address. Leave empty for AWS. |
 | `S3_ACCESS_KEY_ID` | With `s3` | **Yes** | Storage key name |
 | `S3_SECRET_ACCESS_KEY` | With `s3` | **Yes** | Storage key |
-| **Upload limit** | | | |
+| **Upload and download limits** | | | |
 | `UPLOAD_RATE_LIMIT_MAX` | No | No | Uploads allowed per visitor in each window |
-| `UPLOAD_RATE_LIMIT_WINDOW_SECONDS` | No | No | Length of the window |
-| `TRUSTED_CLIENT_IP_HEADER` | In production | No | Header in which your host sends the visitor's IP address. Without it, all visitors share one limit. |
+| `UPLOAD_RATE_LIMIT_WINDOW_SECONDS` | No | No | Length of the upload window |
+| `DOWNLOAD_RATE_LIMIT_MAX` | No | No | Downloads and previews allowed per visitor in each window |
+| `DOWNLOAD_RATE_LIMIT_WINDOW_SECONDS` | No | No | Length of the download window |
+| `TRUSTED_CLIENT_IP_HEADER` | In production | No | Header in which your host sends the visitor's IP address. Without it, all visitors share the same limits. |
 | **Cleanup** | | | |
 | `CLEANUP_TOKEN` | No | **Yes** | Protects the cleanup route. The route is off when this is empty. |
 
