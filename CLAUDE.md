@@ -47,10 +47,11 @@ npm run cleanup     # deletes expired files and drafts; safe to repeat
 - Prisma stays on 7.x: the client and PostgreSQL adapter have no 8.x release matching the CLI. The client is generated into `lib/generated/` (gitignored). After changing `prisma/schema.prisma`, run `npx prisma migrate dev --name <change>`.
 - Theme: an explicit choice is stored in a `theme` cookie and rendered by the root layout as `data-theme`; without a cookie, CSS follows the system preference. Reading the cookie makes every page dynamic, which the CSP nonces also require.
 - Colors are CSS variables in `app/globals.css`, exposed as Tailwind tokens (`bg-surface`, `text-muted`). The dark palette appears twice there; keep both copies in sync. `lib/theme/contrast.test.ts` checks that, and WCAG AA contrast for every pair; add new pairs to it. `border` is decorative and too faint for form controls, which `control` is meant for.
+- Home page background (`components/background/`): a static cloud in the server HTML, replaced by a three.js animation only where `shouldAnimate` allows it. Text directly on it must have `data-over-background` (the footer is included), because the shader limits the cloud to `--scene-limit` there. Keep normal blending: additive blending would break that limit. It pauses in hidden tabs and must not run on phones or with reduced motion.
 
 ## Working rules
 
 - Ask before adding dependencies beyond those already approved.
 - Ask before running commands that delete files or modify git history.
 - Do not commit or push; the user reviews and commits.
-- UI: Lucide icons only, no emoji, gradients, or glass effects. Use the accent color only for primary buttons, focus rings, and active states.
+- UI: Lucide icons only, no emoji, gradients, or glass effects. The glow behind the home page cloud is the only exception. Use the accent color only for primary buttons, focus rings, and active states.

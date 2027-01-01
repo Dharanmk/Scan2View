@@ -26,6 +26,9 @@
   --success: #0b6b45;
   --warning: #8a5200;
   --error: #b3261e;
+  --scene-point: #7fa3bd;
+  --scene-limit: #c9d8e3;
+  --scene-glow: #dbe6ee;
 
   /* The dark palette is applied from two places (explicit choice and system
      preference), and CSS cannot share one block between them. Keep in sync. */
@@ -44,6 +47,9 @@
     --success: #55c99a;
     --warning: #e8b15a;
     --error: #ff8a80;
+    --scene-point: #6cc3ea;
+    --scene-limit: #1f3d50;
+    --scene-glow: #16303f;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -62,6 +68,9 @@
       --success: #55c99a;
       --warning: #e8b15a;
       --error: #ff8a80;
+      --scene-point: #6cc3ea;
+      --scene-limit: #1f3d50;
+      --scene-glow: #16303f;
     }
   }
 }
@@ -108,6 +117,21 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* Background of the home page. Text lies directly on it, so nothing here may be
+   stronger than --scene-limit. */
+@utility scene-glow {
+  background: radial-gradient(
+    ellipse 55% 60% at 37% 66%,
+    var(--scene-glow),
+    transparent
+  );
+}
+
+@utility scene-cloud {
+  background: var(--scene-limit);
+  mask: url("/background-cloud.svg") 37% 75% / max(100%, 56rem) auto no-repeat;
 }
 
 @utility page-container {

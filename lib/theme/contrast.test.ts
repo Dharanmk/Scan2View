@@ -45,6 +45,11 @@ const TEXT_PAIRS = [
   ["on-accent", "accent-hover"],
   // The label of the danger button.
   ["surface", "error"],
+  // The heading, intro, and footer of the home page, on its background.
+  ["foreground", "scene-limit"],
+  ["muted", "scene-limit"],
+  ["foreground", "scene-glow"],
+  ["muted", "scene-glow"],
 ] as const;
 // Focus rings and active outlines use the accent color.
 const CONTROL_PAIRS = pairs(["accent", "control"]);
@@ -69,7 +74,7 @@ it("measures contrast as WCAG does", () => {
 });
 
 it("defines the same colors in both themes, and the same dark theme twice", () => {
-  expect(Object.keys(light)).toHaveLength(13);
+  expect(Object.keys(light)).toHaveLength(16);
   expect(Object.keys(dark)).toEqual(Object.keys(light));
   expect(systemDark).toEqual(dark);
 });
