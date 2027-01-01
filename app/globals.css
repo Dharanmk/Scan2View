@@ -13,46 +13,55 @@
 
 :root {
   color-scheme: light;
-  --background: #fafaf7;
+  --background: #f2f5f7;
   --surface: #ffffff;
-  --border: #e4e4df;
-  --foreground: #14171a;
-  --muted: #5b616b;
-  --accent: #0f766e;
-  --accent-hover: #115e59;
+  --raised: #e9eef2;
+  --border: #d3dce3;
+  --control: #74828f;
+  --foreground: #111b24;
+  --muted: #4c5b69;
+  --accent: #0b5c86;
+  --accent-hover: #084766;
   --on-accent: #ffffff;
-  --error: #b42318;
-  --success: #067647;
+  --success: #0b6b45;
+  --warning: #8a5200;
+  --error: #b3261e;
 
   /* The dark palette is applied from two places (explicit choice and system
      preference), and CSS cannot share one block between them. Keep in sync. */
   &[data-theme="dark"] {
     color-scheme: dark;
-    --background: #0e1114;
-    --surface: #161a1f;
-    --border: #2a3038;
-    --foreground: #e8eaed;
-    --muted: #9aa3ae;
-    --accent: #2dd4bf;
-    --accent-hover: #5eead4;
-    --on-accent: #0e1114;
-    --error: #f97066;
-    --success: #47cd89;
+    --background: #0d1419;
+    --surface: #151e25;
+    --raised: #1d2831;
+    --border: #2c3a45;
+    --control: #6d7e8c;
+    --foreground: #e6edf2;
+    --muted: #a0afbb;
+    --accent: #6cc3ea;
+    --accent-hover: #97d6f2;
+    --on-accent: #0d1419;
+    --success: #55c99a;
+    --warning: #e8b15a;
+    --error: #ff8a80;
   }
 
   @media (prefers-color-scheme: dark) {
     &:not([data-theme="light"]) {
       color-scheme: dark;
-      --background: #0e1114;
-      --surface: #161a1f;
-      --border: #2a3038;
-      --foreground: #e8eaed;
-      --muted: #9aa3ae;
-      --accent: #2dd4bf;
-      --accent-hover: #5eead4;
-      --on-accent: #0e1114;
-      --error: #f97066;
-      --success: #47cd89;
+      --background: #0d1419;
+      --surface: #151e25;
+      --raised: #1d2831;
+      --border: #2c3a45;
+      --control: #6d7e8c;
+      --foreground: #e6edf2;
+      --muted: #a0afbb;
+      --accent: #6cc3ea;
+      --accent-hover: #97d6f2;
+      --on-accent: #0d1419;
+      --success: #55c99a;
+      --warning: #e8b15a;
+      --error: #ff8a80;
     }
   }
 }
@@ -60,14 +69,17 @@
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-raised: var(--raised);
   --color-border: var(--border);
+  --color-control: var(--control);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-on-accent: var(--on-accent);
-  --color-error: var(--error);
   --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --radius-card: 8px;
   --radius-button: 6px;

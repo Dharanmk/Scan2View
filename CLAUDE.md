@@ -46,7 +46,7 @@ npm run cleanup     # deletes expired files and drafts; safe to repeat
 - Tests that need a database use `lib/testing/test-app.ts`, which starts an in-memory PostgreSQL (PGlite) from the real migrations. PGlite runs one query at a time, so it cannot prove behavior under true parallel load.
 - Prisma stays on 7.x: the client and PostgreSQL adapter have no 8.x release matching the CLI. The client is generated into `lib/generated/` (gitignored). After changing `prisma/schema.prisma`, run `npx prisma migrate dev --name <change>`.
 - Theme: an explicit choice is stored in a `theme` cookie and rendered by the root layout as `data-theme`; without a cookie, CSS follows the system preference. Reading the cookie makes every page dynamic, which the CSP nonces also require.
-- Colors are CSS variables in `app/globals.css`, exposed as Tailwind tokens (`bg-surface`, `text-muted`). The dark palette appears twice there; keep both copies in sync.
+- Colors are CSS variables in `app/globals.css`, exposed as Tailwind tokens (`bg-surface`, `text-muted`). The dark palette appears twice there; keep both copies in sync. `lib/theme/contrast.test.ts` checks that, and WCAG AA contrast for every pair; add new pairs to it. `border` is decorative and too faint for form controls, which `control` is meant for.
 
 ## Working rules
 

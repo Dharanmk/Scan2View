@@ -5,7 +5,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
   return (
     <div className="page-container py-12 sm:py-16">
       <div className="max-w-2xl">
-        <p role="note" className="rounded-card border border-error bg-surface p-4 font-medium text-error">
+        <p role="note" className="rounded-card border border-warning bg-surface p-4 font-medium text-warning">
           Draft. Must be reviewed by a lawyer before launch.
         </p>
         <h1 className="mt-8 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
