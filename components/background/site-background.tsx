@@ -2,6 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { shouldAnimate } from "@/components/background/animation-policy";
+import {
+  getMotionState,
+  setMotionAvailable,
+  subscribeToMotion,
+} from "@/components/background/motion-state";
+import type { ParticleScene } from "@/components/background/particle-scene";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 /** The width matches Tailwind's lg breakpoint. Large tablets have a coarse pointer. */
@@ -57,13 +63,17 @@ export function SiteBackground() {
 
     function start(): () => void {
       let isCurrent = true;
-      let disposeScene: (() => void) | null = null;
+      let scene: ParticleScene | null = null;
+      const applyMotion = () => scene?.setPaused(getMotionState() === "paused");
+      const unsubscribe = subscribeToMotion(applyMotion);
 
       function end() {
         isCurrent = false;
         cancelIdle();
-        disposeScene?.();
-        disposeScene = null;
+        unsubscribe();
+        scene?.dispose();
+        scene = null;
+        setMotionAvailable(false);
         setIsAnimated(false);
       }
 
@@ -72,7 +82,9 @@ export function SiteBackground() {
         import("@/components/background/particle-scene")
           .then(({ createParticleScene }) => {
             if (!isCurrent || !canvasHostRef.current) return;
-            disposeScene = createParticleScene(canvasHostRef.current, end);
+            scene = createParticleScene(canvasHostRef.current, end);
+            // Also applies a remembered pause, before the first frame is drawn.
+            setMotionAvailable(true);
             setIsAnimated(true);
           })
           // The static version is still there, so nothing is missing for the visitor.

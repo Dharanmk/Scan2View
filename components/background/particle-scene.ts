@@ -49,12 +49,20 @@ function createGeometry(): BufferGeometry {
   return geometry;
 }
 
+export interface ParticleScene {
+  setPaused: (next: boolean) => void;
+  /** Releases everything. */
+  dispose: () => void;
+}
+
 /**
  * Draws the animated cloud into the container. Calls onUnavailable when drawing
- * is too slow or the graphics context is lost. Returns a function that releases
- * everything.
+ * is too slow or the graphics context is lost.
  */
-export function createParticleScene(container: HTMLElement, onUnavailable: () => void): () => void {
+export function createParticleScene(
+  container: HTMLElement,
+  onUnavailable: () => void,
+): ParticleScene {
   const renderer = new WebGLRenderer({
     alpha: true,
     antialias: false,
@@ -95,6 +103,7 @@ export function createParticleScene(container: HTMLElement, onUnavailable: () =>
   let previous: number | null = null;
   let isSlow = createSlownessDetector();
   let isReduced = false;
+  let isPaused = false;
 
   function readColors() {
     const styles = getComputedStyle(document.documentElement);
@@ -103,6 +112,11 @@ export function createParticleScene(container: HTMLElement, onUnavailable: () =>
       target.setStyle(styles.getPropertyValue(name).trim(), LinearSRGBColorSpace);
     read("--scene-point", uniforms.uPointColor.value);
     read("--scene-limit", uniforms.uLimitColor.value);
+  }
+
+  function updateColors() {
+    readColors();
+    redrawPaused();
   }
 
   function resize() {
@@ -165,7 +179,13 @@ export function createParticleScene(container: HTMLElement, onUnavailable: () =>
     previous = null;
     // Time without frames must not count as slow.
     isSlow = createSlownessDetector();
-    if (!document.hidden) frame = requestAnimationFrame(animate);
+    if (document.hidden) return;
+    frame = requestAnimationFrame(isPaused ? () => draw(0) : animate);
+  }
+
+  /** Text and colors can change while paused, and the same frame must follow them. */
+  function redrawPaused() {
+    if (isPaused) updateRunning();
   }
 
   function followPointer(event: PointerEvent) {
@@ -177,14 +197,21 @@ export function createParticleScene(container: HTMLElement, onUnavailable: () =>
   const { signal } = listeners;
   document.addEventListener("visibilitychange", updateRunning, { signal });
   window.addEventListener("pointermove", followPointer, { signal, passive: true });
+  window.addEventListener("scroll", redrawPaused, { signal, passive: true });
   canvas.addEventListener("webglcontextlost", onUnavailable, { signal });
   window
     .matchMedia("(prefers-color-scheme: dark)")
-    .addEventListener("change", readColors, { signal });
-  const themeObserver = new MutationObserver(readColors);
+    .addEventListener("change", updateColors, { signal });
+  const themeObserver = new MutationObserver(updateColors);
   themeObserver.observe(document.documentElement, { attributeFilter: ["data-theme"] });
-  const resizeObserver = new ResizeObserver(resize);
+  const resizeObserver = new ResizeObserver((entries) => {
+    // Resizing clears the picture, so it is done only when the window changed.
+    if (entries.some((entry) => entry.target === container)) resize();
+    redrawPaused();
+  });
   resizeObserver.observe(container);
+  // The footer moves when the upload steps change the height of the page.
+  resizeObserver.observe(document.body);
 
   points.rotation.x = 0.3;
   readColors();
@@ -192,16 +219,23 @@ export function createParticleScene(container: HTMLElement, onUnavailable: () =>
   container.append(canvas);
   updateRunning();
 
-  return () => {
-    cancelAnimationFrame(frame);
-    listeners.abort();
-    themeObserver.disconnect();
-    resizeObserver.disconnect();
-    geometry.dispose();
-    material.dispose();
-    renderer.dispose();
-    // Browsers allow only a few contexts, and the 3D viewer needs one.
-    renderer.forceContextLoss();
-    canvas.remove();
+  return {
+    setPaused(next) {
+      if (next === isPaused) return;
+      isPaused = next;
+      updateRunning();
+    },
+    dispose() {
+      cancelAnimationFrame(frame);
+      listeners.abort();
+      themeObserver.disconnect();
+      resizeObserver.disconnect();
+      geometry.dispose();
+      material.dispose();
+      renderer.dispose();
+      // Browsers allow only a few contexts, and the 3D viewer needs one.
+      renderer.forceContextLoss();
+      canvas.remove();
+    },
   };
 }

@@ -66,7 +66,9 @@ export default function PrivacyPage() {
       <LegalSection title="Cookies">
         <p>
           If you use the light and dark theme button, your choice is saved in a cookie for up to one
-          year. It holds only the word light or dark.
+          year. It holds only the word light or dark. If you pause the background animation, that
+          choice is also saved in a cookie, for up to one year or until you turn the animation on
+          again.
         </p>
       </LegalSection>
 

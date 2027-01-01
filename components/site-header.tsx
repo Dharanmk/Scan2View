@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MotionToggle } from "@/components/background/motion-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export function SiteHeader() {
@@ -8,7 +9,10 @@ export function SiteHeader() {
         <Link href="/" className="text-lg font-semibold tracking-tight">
           Scan2View
         </Link>
-        <ThemeToggle />
+        <div className="flex gap-2">
+          <MotionToggle />
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );
